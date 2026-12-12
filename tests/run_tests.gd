@@ -778,7 +778,7 @@ func test_playthrough(seconds: int, patched: bool, write_report: bool, seed: int
 			if gen_seen == 3:
 				reached["GEN3"] = t
 				reached_pop["GEN3"] = GS.population
-		for pair in [["F1_boss", "boss_bloater_dead"], ["F2_boss", "boss_director_dead"], ["B1_boss", "boss_zero_dead"], ["RADIO", "radio_repaired"]]:
+		for pair in [["F1_boss", "boss_bloater_dead"], ["F2_boss", "boss_director_dead"], ["B1_boss", "boss_subject_zero_dead"], ["RADIO", "radio_repaired"]]:
 			if GS.flags.has(pair[1]) and not reached.has(pair[0]):
 				reached[pair[0]] = t
 				reached_pop[pair[0]] = GS.population
@@ -1485,7 +1485,7 @@ func test_stage3_rules() -> void:
 	check(bool(GS.flags.get("radio_repaired", false)) and not GS.can_fix_radio(), "无线电：修好后标记 radio_repaired，且不能再修")
 	# 2) 结局：config.ending.requires = Zero 死 + 无线电修好，顺序不限
 	_setup_expedition()
-	check(GS.ending_requires().has("boss_zero_dead") and GS.ending_requires().has("radio_repaired"), "config.ending.requires 应含 boss_zero_dead / radio_repaired")
+	check(GS.ending_requires().has("boss_subject_zero_dead") and GS.ending_requires().has("radio_repaired"), "config.ending.requires 应含 boss_subject_zero_dead / radio_repaired")
 	for s in ["P1", "P2", "P3", "P4", "P5"]:
 		if not GS.stages.has(s):
 			GS.stages.append(s)
@@ -1493,7 +1493,8 @@ func test_stage3_rules() -> void:
 	check(not GS.stages.has("P6"), "结局：什么都没做不该到 P6")
 	EX.depart("f1")
 	EX._on_cleared("b1_zero")
-	check(bool(GS.flags.get("boss_subject_zero_dead", false)) and bool(GS.flags.get("boss_zero_dead", false)), "击败零号：boss_subject_zero_dead 与 boss_zero_dead 都应设置")
+	check(bool(GS.flags.get("boss_subject_zero_dead", false)), "击败零号：应设 boss_subject_zero_dead")
+	check(not GS.flags.has("boss_zero_dead"), "击败零号：不应再设重复的 boss_zero_dead")
 	CLOCK.step(1.0)
 	check(not GS.stages.has("P6"), "结局：只打死零号、没修无线电不该到 P6")
 	GS.flags["radio_repaired"] = true
@@ -1510,12 +1511,31 @@ func test_stage3_rules() -> void:
 	GS.set_boss_dead("subject_zero")
 	GS.check_stages()
 	check(GS.stages.has("P6"), "结局：先修无线电再打死零号也应到 P6")
-	# 旧存档：radio_fixed / ending_room_cleared / 只有 boss_subject_zero_dead
-	var sv: Dictionary = SAVE.build_save()
-	sv["game"]["flags"] = {"radio_fixed": true, "ending_room_cleared": true, "boss_subject_zero_dead": true} if sv.has("game") else {}
-	if sv.has("game"):
-		check(SAVE.apply_save(JSON.parse_string(JSON.stringify(sv))), "旧存档读档失败")
-		check(bool(GS.flags.get("radio_repaired", false)) and bool(GS.flags.get("boss_zero_dead", false)) and not GS.flags.has("radio_fixed") and not GS.flags.has("ending_room_cleared"), "旧存档标记迁移失败：%s" % str(GS.flags))
+	# g-4：首领标记只按敌人 id 精确设置；id 以 _zero 结尾的别的敌人不能满足结局
+	_setup_expedition()
+	for s in ["P1", "P2", "P3", "P4", "P5"]:
+		if not GS.stages.has(s):
+			GS.stages.append(s)
+	GS.flags["radio_repaired"] = true
+	GS.set_boss_dead("test_decoy_zero")
+	GS.set_boss_dead("zero")
+	GS.check_stages()
+	check(bool(GS.flags.get("boss_test_decoy_zero_dead", false)) and not bool(GS.flags.get("boss_subject_zero_dead", false)), "别的 _zero 敌人不应设 boss_subject_zero_dead：%s" % str(GS.flags))
+	check(not GS.ending_met() and not GS.stages.has("P6"), "别的 _zero 敌人死亡不应满足结局条件")
+	GS.set_boss_dead("subject_zero")
+	GS.check_stages()
+	check(GS.stages.has("P6"), "真正的零号死后应满足结局条件")
+	# 旧存档：radio_fixed / boss_zero_dead / ending_room_cleared 都要能读并映射到新标记
+	for old_flags in [{"radio_fixed": true, "boss_zero_dead": true}, {"radio_fixed": true, "ending_room_cleared": true}, {"radio_repaired": true, "boss_subject_zero_dead": true}]:
+		var sv: Dictionary = SAVE.build_save()
+		if not sv.has("game"):
+			break
+		sv["game"]["flags"] = old_flags
+		check(SAVE.apply_save(JSON.parse_string(JSON.stringify(sv))), "旧存档读档失败：%s" % str(old_flags))
+		check(bool(GS.flags.get("radio_repaired", false)) and bool(GS.flags.get("boss_subject_zero_dead", false)) and not GS.flags.has("radio_fixed") and not GS.flags.has("boss_zero_dead") and not GS.flags.has("ending_room_cleared"), "旧存档标记迁移失败 %s → %s" % [str(old_flags), str(GS.flags)])
+		check(GS.ending_met(), "旧存档迁移后应满足结局条件：%s" % str(old_flags))
+	# 节奏下限从 config.pacing 读
+	check(is_equal_approx(pacing_threshold("b1_min_minutes", -1.0), float(DB.table("config", {}).get("pacing", {}).get("b1_min_minutes", -2.0))), "B1 下限应读 config.pacing.b1_min_minutes")
 	# 3) 数据：电池来源、销毁的物资、回血、6 化学品
 	var mon: Dictionary = {}
 	var inc: Dictionary = {}

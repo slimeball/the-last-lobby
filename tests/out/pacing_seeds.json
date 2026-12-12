@@ -5,7 +5,7 @@
     "lore": 15,
     "max_stall_seconds": 137.5,
     "min_minutes": {
-      "B1": 11,
+      "B1": 9,
       "F1": 8,
       "F2": 11
     },
@@ -94,7 +94,7 @@
     "lore": 15,
     "max_stall_seconds": 220,
     "min_minutes": {
-      "B1": 11,
+      "B1": 9,
       "F1": 8,
       "F2": 11
     },
@@ -183,7 +183,7 @@
     "lore": 15,
     "max_stall_seconds": 250.5,
     "min_minutes": {
-      "B1": 11,
+      "B1": 9,
       "F1": 8,
       "F2": 11
     },
@@ -272,7 +272,7 @@
     "lore": 15,
     "max_stall_seconds": 137.5,
     "min_minutes": {
-      "B1": 11,
+      "B1": 9,
       "F1": 8,
       "F2": 11
     },

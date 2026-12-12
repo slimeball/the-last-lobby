@@ -86,3 +86,8 @@
 - 已确认：楼梯 / 电梯（带 exit_to、没有 loot / event 的房间）进门即清空；rooms[].repair 只是描述。
 - loot 里的 battery / meds / radio_part 和 team.*_base_regen_per_tick、crafting 的 chem 都是普通数据字段，代码不写死。
 
+
+## 阶段 3 再修订（策划第二次回复）
+- config.ending.requires = ["boss_subject_zero_dead", "radio_repaired"]。首领死亡只设 boss_<敌人 id>_dead（精确匹配，不做后缀匹配）。
+- 旧存档迁移：radio_fixed → radio_repaired；boss_zero_dead → boss_subject_zero_dead；ending_room_cleared → boss_subject_zero_dead。
+- config.pacing.b1_min_minutes = 9（测试从数据读取）。

@@ -66,7 +66,7 @@ func _process(_d: float) -> bool:
 	if frames == 40:
 		_shot("lore")
 		ex.go_home("截图")
-		gs.flags["boss_zero_dead"] = true
+		gs.flags["boss_subject_zero_dead"] = true
 		gs.flags["radio_repaired"] = true
 		gs.add_resource("card_red", 0)
 		for s in ["P4", "P5", "P6"]:

@@ -1133,7 +1133,7 @@ func check_stages() -> void:
 
 ## 结局条件：config.ending.requires 里列出的 flag 都为真（缺省值只在配置缺失时用）
 func ending_requires() -> Array:
-	var e = DataDB.cfg("ending", {"requires": ["boss_zero_dead", "radio_repaired"]})
+	var e = DataDB.cfg("ending", {"requires": []})
 	return e.get("requires", []) if e is Dictionary else []
 
 
@@ -1147,28 +1147,21 @@ func ending_met() -> bool:
 	return true
 
 
-## 首领死亡标记：boss_<敌人 id>_dead。config.ending.requires 里写的名字（如 boss_zero_dead）
-## 与敌人 id（subject_zero）以“_zero”结尾对应时，同时设这个名字。
+## 首领死亡标记：boss_<敌人 id>_dead（零号实验体 = boss_subject_zero_dead，与 config.ending.requires 一致）
 func set_boss_dead(enemy_id: String) -> void:
 	flags["boss_" + enemy_id + "_dead"] = true
-	for f in ending_requires():
-		var tok := str(f)
-		if tok.begins_with("boss_") and tok.ends_with("_dead"):
-			var key := tok.substr(5, tok.length() - 10)
-			if key == enemy_id or enemy_id.ends_with("_" + key):
-				flags[tok] = true
 
 
-## 旧存档：radio_fixed → radio_repaired；已有 boss_*_dead 补上结局条件用的名字
+## 旧存档：radio_fixed → radio_repaired；旧的重复标记 boss_zero_dead → boss_subject_zero_dead；
+## 阶段 3 初版的 ending_room_cleared（零号收容室已清空）→ boss_subject_zero_dead
 func _migrate_flags() -> void:
 	if bool(flags.get("radio_fixed", false)):
 		flags["radio_repaired"] = true
-		flags.erase("radio_fixed")
+	flags.erase("radio_fixed")
+	if bool(flags.get("boss_zero_dead", false)) or bool(flags.get("ending_room_cleared", false)):
+		flags["boss_subject_zero_dead"] = true
+	flags.erase("boss_zero_dead")
 	flags.erase("ending_room_cleared")
-	for k in flags.keys():
-		var s := str(k)
-		if s.begins_with("boss_") and s.ends_with("_dead") and bool(flags[k]):
-			set_boss_dead(s.substr(5, s.length() - 10))
 
 
 ## 无线电修理：花费和门槛来自 generator.json 的 radio_repair（cost / requires / consumes）
