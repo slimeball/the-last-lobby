@@ -55,3 +55,7 @@
 - generator.json：Lv2 费用 30 废料 + 10 零件，仍需储藏室设防。
 - maps/f1.json：保安室 lock 为 generator_level 2，提示文字 lock_text。
 - team.move_seconds、team.room_search_seconds（有敌人的房间战斗胜利后同样搜索）、team.member_full_heal_on_depart、team.member_base_regen_per_tick。
+
+## 门锁 crafted 条件与节奏阈值（可选）
+- 房间 lock 可选条件：crafted_any: [配方 id]（任一做过即满足）、crafted_all: [配方 id]（全部做过才满足）。与 lock 里其他条件按 AND 组合。提示文字仍是房间的 lock_text。当前 f1 保安室：crafted_any [team_lv2]。
+- config.pacing 可选：f1_min_minutes（P3 → 1 楼清空下限，测试默认 7；当前数据为 8）、p2_max_minutes（默认 20）、boss_stall_max_seconds 或 max_stall_seconds（默认 300；当前数据为 max_stall_seconds 300）。

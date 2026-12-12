@@ -329,6 +329,17 @@ func cond_met(c) -> bool:
 				pass
 			"text":
 				pass   # 锁门提示文字，不是条件
+			"crafted_any":
+				var any := false
+				for cid in v:
+					if int(crafted.get(str(cid), 0)) > 0:
+						any = true
+				if not any:
+					return false
+			"crafted_all":
+				for cid in v:
+					if int(crafted.get(str(cid), 0)) <= 0:
+						return false
 			_:
 				push_warning("GameState: 未知条件 %s" % k)
 				return false

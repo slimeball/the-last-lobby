@@ -30,8 +30,8 @@
     {
       "level": 2,
       "cost": {
-        "scrap": 30,
-        "parts": 10
+        "scrap": 40,
+        "parts": 15
       },
       "requires": {
         "fortified": "f1_storage"

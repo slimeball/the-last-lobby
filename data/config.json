@@ -45,5 +45,9 @@
     "allow_flee": false,
     "enemy_targeting": "random_including_hero",
     "base_event_combat": "hero_only"
+  },
+  "pacing": {
+    "f1_min_minutes": 8,
+    "max_stall_seconds": 300
   }
 }

@@ -57,7 +57,7 @@
   },
   "member_full_heal_on_depart": false,
   "hero_base_regen_per_tick": 1,
-  "move_seconds": 4,
-  "room_search_seconds": 5,
+  "move_seconds": 8,
+  "room_search_seconds": 15,
   "member_base_regen_per_tick": 1
 }

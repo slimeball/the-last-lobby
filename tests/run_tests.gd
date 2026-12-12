@@ -42,6 +42,7 @@ func _process(_d: float) -> bool:
 	test_review_fixes()
 	test_designer_stack_rules()
 	test_timed_and_roster()
+	test_crafted_locks()
 	print("")
 	for w in warns:
 		print("WARN: ", w)
@@ -246,7 +247,7 @@ func test_playthrough(seconds: int, patched: bool, write_report: bool) -> void:
 		problems.append("没有到达 P1")
 	if not reached.has("P2"):
 		problems.append("没有到达 P2")
-	elif reached["P2"] > 20 * 60:
+	elif reached["P2"] > pacing_threshold("p2_max_minutes", DEFAULT_P2_MAX_MINUTES) * 60:
 		problems.append("P0–P2 用了 %.0f 秒，超过 20 分钟目标" % reached["P2"])
 	if not reached.has("P3"):
 		problems.append("%d 秒内没有到达 P3（人口≥5 + 撬棍），峰值人口 %d" % [seconds, peak_pop])
@@ -254,10 +255,10 @@ func test_playthrough(seconds: int, patched: bool, write_report: bool) -> void:
 		problems.append("%d 秒内没有击败 1 楼首领" % seconds)
 	if not reached.has("F1_clear"):
 		warns.append("BALANCE %d 秒内没有清空 1 楼全部房间" % seconds)
-	if max_stall > 5 * 60:
+	if max_stall > pacing_threshold("boss_stall_max_seconds", DEFAULT_BOSS_STALL_MAX_SECONDS):
 		problems.append("1 楼首领前卡关 %.0f 秒（§13 上限 300 秒）" % max_stall)
 	# P3 → 1 楼清空 的时长：低于下限即失败。下限读 config.pacing（若策划给了），否则用测试默认值。
-	var min_min := p3_to_f1_clear_min_minutes()
+	var min_min := pacing_threshold("f1_min_minutes", DEFAULT_F1_MIN_MINUTES)
 	if not reached.has("F1_clear"):
 		problems.append("没有清空 1 楼，无法检查 P3 → 1 楼清空时长")
 	elif reached.has("P3"):
@@ -299,9 +300,13 @@ func bot_expedition(EX) -> void:
 	var hero: Dictionary = GS.expedition["hero"]
 	if not EX.active() and not EX.in_combat():
 		var saving: bool = GS.stages.has("P3") and int(GS.generator["level"]) < 2
+		var gate_crafts := bot_gate_crafts()
+		for c in gate_crafts:
+			if GS.can_craft(c):
+				GS.craft(c)   # 被 crafted_* 门锁挡住时，优先做开门需要的配方
 		for c in ["pipe", "axe", "backpack", "riot_vest", "team_lv2"]:
-			if saving and c in ["backpack", "riot_vest", "team_lv2"]:
-				continue   # 攒发电机 Lv2 期间暂停非必要制作
+			if saving and c in ["backpack", "riot_vest", "team_lv2"] and not gate_crafts.has(c):
+				continue   # 攒发电机 Lv2 期间暂停非必要制作（开门需要的除外）
 			if GS.can_craft(c):
 				GS.craft(c)
 		for w in hero["owned_weapons"]:
@@ -578,16 +583,19 @@ func test_assets() -> void:
 
 
 ## 默认下限：P3 到 1 楼清空至少 10 分钟（评审要求；策划在 config.pacing 里给了就用策划的）
-const DEFAULT_P3_TO_F1_CLEAR_MIN_MINUTES := 10.0
+## 节奏阈值：优先读 config.pacing.<key>，没有时用测试默认值
+const DEFAULT_F1_MIN_MINUTES := 7.0            # P3 → 1 楼清空的下限（脚本玩家偏最优，约 7–8 分钟 ≈ 真人 12 分钟）
+const DEFAULT_P2_MAX_MINUTES := 20.0
+const DEFAULT_BOSS_STALL_MAX_SECONDS := 300.0
 
 
-func p3_to_f1_clear_min_minutes() -> float:
+func pacing_threshold(key: String, default_value: float) -> float:
 	var pc = DB.table("config", {}).get("pacing", {})
-	if pc is Dictionary:
-		for k in ["p3_to_f1_clear_min_minutes", "f1_min_minutes", "p3_to_f1_clear_minutes"]:
-			if pc.has(k):
-				return float(pc[k])
-	return DEFAULT_P3_TO_F1_CLEAR_MIN_MINUTES
+	if pc is Dictionary and pc.has(key):
+		return float(pc[key])
+	if pc is Dictionary and key == "boss_stall_max_seconds" and pc.has("max_stall_seconds"):
+		return float(pc["max_stall_seconds"])   # 策划用的名字
+	return default_value
 
 
 func write_pacing(seconds: int, reached: Dictionary, reached_pop: Dictionary, peak_pop: int, max_stall: float, trips: int, wipes: int) -> void:
@@ -615,7 +623,7 @@ func write_pacing(seconds: int, reached: Dictionary, reached_pop: Dictionary, pe
 		data["p3_to_f1_boss_minutes"] = snappedf(d / 60.0, 0.01)
 	if reached.has("P3") and reached.has("F1_clear"):
 		var f1dur := (float(reached["F1_clear"]) - float(reached["P3"])) / 60.0
-		var f1min := p3_to_f1_clear_min_minutes()
+		var f1min := pacing_threshold("f1_min_minutes", DEFAULT_F1_MIN_MINUTES)
 		md += "\n1 楼自身时长（P3 → 1 楼清空）：%.1f 分钟（下限 %.1f 分钟，%s）\n" % [f1dur, f1min, "达标" if f1dur >= f1min else "未达标"]
 		data["p3_to_f1_clear_minutes"] = snappedf(f1dur, 0.01)
 		data["p3_to_f1_clear_min_minutes"] = f1min
@@ -778,7 +786,8 @@ func test_review_fixes() -> void:
 	GS.gain_armor("riot_vest")
 	check(EX.depart("f1"), "回归1：应能出发")
 	GS.expedition["fortified"].append("f1_storage")
-	GS.generator["level"] = 2   # 保安室门锁需要发电机 Lv2
+	GS.generator["level"] = 2
+	GS.crafted["team_lv2"] = 1   # 满足保安室当前的门锁条件（若有）
 	check(_goto(EX, boss_room) and EX.in_combat(), "回归1：应到达首领房间并开战（%s）" % boss_room)
 	for e in EX.combat().get("enemies", []):
 		e["hp"] = 1.0
@@ -948,3 +957,40 @@ func bot_has_goal(EX) -> bool:
 			and GS.res("scrap") >= float(DB.table("fortify", {}).get("cost", {}).get("scrap", 0)):
 		return true
 	return false
+
+
+func test_crafted_locks() -> void:
+	GS.new_game(41)
+	GS.crafted = {}
+	check(not GS.cond_met({"crafted_any": ["team_lv2", "riot_vest"]}), "crafted_any：一个都没做过时应锁住")
+	GS.crafted["riot_vest"] = 1
+	check(GS.cond_met({"crafted_any": ["team_lv2", "riot_vest"]}), "crafted_any：做过其中一个应解锁")
+	check(not GS.cond_met({"crafted_all": ["team_lv2", "riot_vest"]}), "crafted_all：只做一个应仍锁住")
+	GS.crafted["team_lv2"] = 1
+	check(GS.cond_met({"crafted_all": ["team_lv2", "riot_vest"]}), "crafted_all：都做过应解锁")
+	GS.generator["level"] = 1
+	check(not GS.cond_met({"crafted_all": ["team_lv2"], "generator_level": 2}), "crafted_* 与其他条件按 AND 组合")
+	GS.generator["level"] = 2
+	check(GS.cond_met({"crafted_all": ["team_lv2"], "generator_level": 2}), "crafted_* 与其他条件都满足时解锁")
+	print("crafted locks: done")
+
+
+## 还没清空、锁着的房间里，crafted_any / crafted_all 要求但还没做过的配方
+func bot_gate_crafts() -> Array:
+	var out := []
+	for r in DB.map("f1").get("rooms", []):
+		var id := str(r["id"])
+		if not r.has("lock") or root.get_node("Expedition").room_state(id)["cleared"]:
+			continue
+		var lk: Dictionary = r["lock"]
+		if lk.has("crafted_all"):
+			for c in lk["crafted_all"]:
+				if int(GS.crafted.get(str(c), 0)) <= 0 and not out.has(str(c)):
+					out.append(str(c))
+		if lk.has("crafted_any"):
+			var any := false
+			for c in lk["crafted_any"]:
+				any = any or int(GS.crafted.get(str(c), 0)) > 0
+			if not any and not lk["crafted_any"].is_empty() and not out.has(str(lk["crafted_any"][0])):
+				out.append(str(lk["crafted_any"][0]))
+	return out

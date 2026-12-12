@@ -78,9 +78,11 @@
       },
       "lore": 3,
       "lock": {
-        "generator_level": 2
+        "crafted_any": [
+          "team_lv2"
+        ]
       },
-      "lock_text": "保安室的电子门锁没电，需要发电机 Lv2。"
+      "lock_text": "保安室里传来沉重的喘息声。没有像样的武装，进去就是送死。"
     },
     {
       "id": "f1_hall_a",
