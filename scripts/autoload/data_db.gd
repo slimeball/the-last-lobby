@@ -1,6 +1,6 @@
 extends Node
 ## DataDB：读取 res://data 下策划的全部 JSON 表。缺文件不报错，只记录到 missing。
-## 规则：数值和文案只来自 JSON；代码不写死数值（缺键时用 dev_fallback.json 或代码里的保守默认值）。
+## 规则：数值和文案只来自策划 JSON；代码不写死数值（缺键时用保守默认值并记入 missing_keys）。
 
 const DATA_DIR := "res://data/"
 const FILES := {
@@ -20,13 +20,13 @@ const FILES := {
 	"map_f1": "maps/f1.json",
 	"map_f2": "maps/f2.json",
 	"map_b1": "maps/b1.json",
-	"dev_fallback": "dev_fallback.json",
 }
 const ARRAY_TABLES := ["resources", "buildings", "jobs", "events", "crafting", "weapons", "armors", "enemies"]
 const MAP_IDS := ["f1", "f2", "b1"]
 
 var tables: Dictionary = {}
 var missing: Array = []
+var missing_keys: Array = []  # "config.xxx" / "lore.xxx"：策划文件里找不到、代码用了默认值的键
 var _index: Dictionary = {}
 var _room_floor: Dictionary = {}
 
@@ -85,18 +85,16 @@ func row(key: String, id: String) -> Dictionary:
 	return r if r is Dictionary else {}
 
 
-## config.json 的键 → dev_fallback.config 的键 → default
+## config.json 的键 → default
 func cfg(key: String, default_value = null):
 	var c = tables.get("config", {})
 	if c is Dictionary and c.has(key):
 		return c[key]
-	var fb = tables.get("dev_fallback", {})
-	if fb is Dictionary and fb.get("config", {}) is Dictionary and fb.get("config", {}).has(key):
-		return fb["config"][key]
+	_note_missing("config." + key, default_value)
 	return default_value
 
 
-## lore.json 顶层键 → dev_fallback.text → key 本身（方便发现缺文案）
+## lore.json 顶层键 → key 本身（界面上会直接显示键名，方便发现缺文案）
 func text(key: String) -> String:
 	var v = _text_raw(key)
 	if v is Array:
@@ -115,10 +113,14 @@ func _text_raw(key: String):
 	var lore = tables.get("lore", {})
 	if lore is Dictionary and lore.has(key):
 		return lore[key]
-	var fb = tables.get("dev_fallback", {})
-	if fb is Dictionary and fb.get("text", {}) is Dictionary and fb.get("text", {}).has(key):
-		return fb["text"][key]
+	_note_missing("lore." + key, null)
 	return null
+
+
+func _note_missing(key: String, default_value) -> void:
+	if not missing_keys.has(key):
+		missing_keys.append(key)
+		push_warning("DataDB: 缺键 %s（默认值 %s）" % [key, str(default_value)])
 
 
 func resource_ids() -> Array:

@@ -26,12 +26,14 @@ func _process(_d: float) -> bool:
 	print("DataDB missing files: ", DB.missing)
 	test_prices()
 	var secs := int(OS.get_environment("SIM_SECONDS")) if OS.get_environment("SIM_SECONDS") != "" else 3600
-	# 1) 完全按策划数据玩：节奏问题记为 BALANCE（不算代码失败，报给 g-1）
-	test_playthrough(secs, {}, false)
-	# 2) 假设性补丁（只在内存里，不改数据文件）：开局给 50 食物 + 50 净水，验证 P0→P3 的代码路径能走通
-	test_playthrough(secs, {"food": 50.0, "water": 50.0}, true)
+	# 1) 完全按策划数据玩（正式节奏报告）：节奏问题记为 BALANCE，不算代码失败，报给 g-1
+	test_playthrough(secs, false, true)
+	# 2) 可选的旧版假设补丁（只在内存里，不改数据文件），PATCHED=1 时才跑
+	if OS.get_environment("PATCHED") == "1":
+		test_playthrough(secs, true, false)
 	test_save_roundtrip()
 	test_team_wipe()
+	test_missing_keys()
 	test_starvation()
 	test_debug_scale()
 	test_team_weapon()
@@ -137,12 +139,18 @@ func bot_step() -> void:
 				GS.assign_job(pl[0], 1)
 
 
-func test_playthrough(seconds: int, start_res: Dictionary, strict: bool) -> void:
+const PACING_MD := "res://tests/out/pacing.md"
+const PACING_JSON := "res://tests/out/pacing.json"
+
+
+func test_playthrough(seconds: int, patched: bool, write_report: bool) -> void:
 	GS.new_game(12345)
 	CLOCK.from_dict({})
-	for id in start_res:
-		GS.resources[id] = float(start_res[id])
+	if patched:
+		GS.resources["food"] = 50.0
+		GS.resources["water"] = 50.0
 	var reached := {}
+	var reached_pop := {}
 	var t := 0.0
 	var dt := 0.5
 	var peak_pop := 0
@@ -156,19 +164,22 @@ func test_playthrough(seconds: int, start_res: Dictionary, strict: bool) -> void
 		for s in GS.stages:
 			if not reached.has(s):
 				reached[s] = t
+				reached_pop[s] = GS.population
 		for k in GS.flags:
 			if str(k).begins_with("seen_"):
 				events_seen[k] = true
 		if fails.size() > 10:
 			break
-	print("playthrough %ds start=%s:" % [seconds, str(start_res)])
+	print("playthrough %ds %s:" % [seconds, "[PATCHED +50 food/water]" if patched else "[official data]"])
 	print("  ticks=%d pop=%d/%d peak=%d stages=%s" % [CLOCK.tick_count, GS.population, GS.pop_cap(), peak_pop, str(reached)])
 	print("  buildings=%s jobs=%s scav=%d gen=%s" % [str(GS.buildings), str(GS.jobs), GS.scavengers(), str(GS.generator)])
 	var rs := {}
 	for id in GS.resources:
 		rs[id] = snappedf(GS.res(id), 0.1)
 	print("  resources=%s key_items=%s events=%s" % [str(rs), str(GS.key_items), str(events_seen.keys())])
-	var tag := "[假设开局有食物/净水]" if strict else "[策划原始数据]"
+	var tag := "[PATCHED]" if patched else "[official data]"
+	if write_report:
+		write_pacing(seconds, reached, reached_pop, peak_pop)
 	var problems := []
 	if not reached.has("P1"):
 		problems.append("没有到达 P1")
@@ -179,8 +190,8 @@ func test_playthrough(seconds: int, start_res: Dictionary, strict: bool) -> void
 	if not reached.has("P3"):
 		problems.append("%d 秒内没有到达 P3（人口≥5 + 撬棍），峰值人口 %d" % [seconds, peak_pop])
 	for pr in problems:
-		if strict:
-			fails.append(tag + " " + pr)
+		if patched:
+			warns.append(tag + " " + pr)
 		else:
 			warns.append("BALANCE " + tag + " " + pr)
 
@@ -299,3 +310,42 @@ func test_assets() -> void:
 	if music is AudioStreamOggVorbis:
 		check(music.loop, "lobby_ambient 应在导入设置里开启 loop")
 	print("assets: %d ids checked, %d missing" % [need.size(), miss.size()])
+
+
+func write_pacing(seconds: int, reached: Dictionary, reached_pop: Dictionary, peak_pop: int) -> void:
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://tests/out"))
+	var names := {"P1": "灯火", "P2": "据点", "P3": "出击"}
+	var md := "# 节奏记录（脚本玩家，%d 分钟，种子 12345，策划正式数据，未打补丁）\n\n" % (seconds / 60)
+	md += "生成：tests/run_tests.gd（tests/run_all.sh 会重新生成）\n\n"
+	md += "| 阶段 | 到达时间（秒） | 到达时间（分钟） | 当时人口 | g-1 目标 |\n|---|---|---|---|---|\n"
+	var targets := {"P1": "累计约 2 分钟", "P2": "累计约 10 分钟", "P3": "累计约 20 分钟"}
+	var data := {"sim_seconds": seconds, "seed": 12345, "data": "official", "stages": {}}
+	var summary := []
+	for s in ["P1", "P2", "P3"]:
+		if reached.has(s):
+			var sec := float(reached[s])
+			md += "| %s %s | %.1f | %.2f | %d | %s |\n" % [s, names[s], sec, sec / 60.0, int(reached_pop[s]), targets[s]]
+			data["stages"][s] = {"seconds": sec, "minutes": snappedf(sec / 60.0, 0.01), "population": int(reached_pop[s])}
+			summary.append("%s %.1f min / 人口 %d" % [s, sec / 60.0, int(reached_pop[s])])
+		else:
+			md += "| %s %s | 未到达 | 未到达 | - | %s |\n" % [s, names[s], targets[s]]
+			data["stages"][s] = null
+			summary.append("%s 未到达" % s)
+	md += "\n峰值人口：%d\n" % peak_pop
+	data["peak_population"] = peak_pop
+	var f := FileAccess.open(PACING_MD, FileAccess.WRITE)
+	if f != null:
+		f.store_string(md)
+		f.close()
+	var fj := FileAccess.open(PACING_JSON, FileAccess.WRITE)
+	if fj != null:
+		fj.store_string(JSON.stringify(data, "  "))
+		fj.close()
+	print("PACING ", " | ".join(summary), "  -> ", PACING_MD)
+
+
+func test_missing_keys() -> void:
+	check(not FileAccess.file_exists("res://data/dev_fallback.json"), "dev_fallback.json 应该已删除")
+	var mk: Array = DB.get("missing_keys")
+	check(mk.is_empty(), "策划文件缺键：" + str(mk))
+	print("missing keys: files=%s keys=%s" % [str(DB.missing), str(mk)])

@@ -49,10 +49,13 @@ func new_game(seed_value: int = -1) -> void:
 	else:
 		rng.randomize()
 	resources = {}
-	for id in DataDB.resource_ids():
-		resources[id] = 0.0
-	key_items = {}
 	ever_had = {}
+	for id in DataDB.resource_ids():
+		var start := float(DataDB.row("resources", id).get("start", 0))
+		resources[id] = minf(start, cap_of(id))
+		if start > 0.0:
+			ever_had[id] = true
+	key_items = {}
 	buildings = {}
 	population = 0
 	jobs = {}
@@ -191,7 +194,9 @@ func cap_of(id: String) -> float:
 	for b in DataDB.rows("buildings"):
 		var eff: Dictionary = b.get("effect", {})
 		if eff.has("all_caps"):
-			c += float(eff["all_caps"]) * building_count(str(b["id"]))
+			var ov: Dictionary = eff.get("cap_overrides", {})
+			var per := float(ov[id]) if ov.has(id) else float(eff["all_caps"])
+			c += per * building_count(str(b["id"]))
 	var fe := DataDB.fortify_effects()
 	for room in expedition.get("fortified", []):
 		var e: Dictionary = fe.get(room, {})
@@ -331,7 +336,14 @@ func building_price_at(id: String, n: int) -> Dictionary:
 	var out := {}
 	var cost: Dictionary = b.get("cost", {})
 	for r in cost:
-		out[r] = int(roundf(float(cost[r]) * pow(growth, n)))
+		var v := float(cost[r]) * pow(growth, n)
+		match str(DataDB.cfg("price_rounding", "round")):
+			"ceil":
+				out[r] = int(ceilf(v - EPS))
+			"floor":
+				out[r] = int(floorf(v + EPS))
+			_:
+				out[r] = int(roundf(v))
 	return out
 
 
@@ -733,13 +745,17 @@ func expedition_unlocked() -> bool:
 
 ## 已确认规则：全灭只清空背包、主角 HP=1、已阵亡队员永久死亡；存档继续；关键道具不受影响。
 func team_wipe() -> void:
-	expedition["backpack"] = {}
-	expedition["hero"]["hp"] = 1.0
-	var alive := []
+	var wipe: Dictionary = DataDB.cfg("on_team_wipe", {})
+	if bool(wipe.get("lose_backpack", true)):
+		expedition["backpack"] = {}
+	expedition["hero"]["hp"] = float(wipe.get("hero_hp", 1))
+	if not bool(wipe.get("surviving_members_return", true)):
+		push_warning("on_team_wipe.surviving_members_return=false 暂未实现，按幸存队员返回处理")
+	var alive := 0
 	for m in expedition.get("team", []):
 		if float(m.get("hp", 0)) > 0.0:
-			alive.append(m)
-	var dead: int = expedition.get("team", []).size() - alive.size()
+			alive += 1
+	var dead: int = expedition.get("team", []).size() - alive
 	for i in dead:
 		remove_survivor()
 	expedition["team"] = []

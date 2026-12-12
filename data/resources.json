@@ -7,12 +7,14 @@
   {
     "id": "food",
     "name": "食物",
-    "cap": 100
+    "cap": 100,
+    "start": 40
   },
   {
     "id": "water",
     "name": "净水",
-    "cap": 100
+    "cap": 100,
+    "start": 40
   },
   {
     "id": "parts",

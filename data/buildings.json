@@ -29,14 +29,18 @@
     "growth": 1.4,
     "max": 5,
     "effect": {
-      "all_caps": 50
+      "all_caps": 50,
+      "cap_overrides": {
+        "meds": 5,
+        "battery": 2
+      }
     }
   },
   {
     "id": "stove",
     "name": "简易灶台",
     "unlock": {
-      "population": 3
+      "population": 2
     },
     "cost": {
       "scrap": 20
@@ -50,11 +54,10 @@
     "id": "purifier",
     "name": "净水器",
     "unlock": {
-      "population": 3
+      "population": 2
     },
     "cost": {
-      "scrap": 20,
-      "parts": 2
+      "scrap": 25
     },
     "max": 1,
     "effect": {

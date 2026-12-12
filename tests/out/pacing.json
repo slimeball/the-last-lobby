@@ -1,0 +1,23 @@
+{
+  "data": "official",
+  "peak_population": 8,
+  "seed": 12345,
+  "sim_seconds": 3600,
+  "stages": {
+    "P1": {
+      "minutes": 0.18,
+      "population": 0,
+      "seconds": 10.5
+    },
+    "P2": {
+      "minutes": 3.64,
+      "population": 3,
+      "seconds": 218.5
+    },
+    "P3": {
+      "minutes": 8.73,
+      "population": 5,
+      "seconds": 524
+    }
+  }
+}

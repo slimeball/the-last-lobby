@@ -3,21 +3,8 @@
     "scrap": 15
   },
   "effects": {
-    "f1_dorm": {
-      "bed_max": 8
-    },
-    "f1_kitchen": {
-      "job_multiplier": {
-        "cook": 1.5
-      }
-    },
     "f1_storage": {
       "unlock": "generator_lv2"
-    },
-    "f1_infirmary": {
-      "job_multiplier": {
-        "medic": 1.5
-      }
     },
     "f2_greenhouse": {
       "unlock_job": "gardener"
@@ -41,5 +28,6 @@
         "water": 100
       }
     }
-  }
+  },
+  "_note": "宿舍床位上限见 buildings.bed.max_bonus_from；厨房/医务室倍率见 jobs.*.multiplier_from"
 }

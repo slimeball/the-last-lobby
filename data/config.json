@@ -9,7 +9,8 @@
     "hero_hp": 1,
     "dead_members_permanent": true,
     "save_continues": true,
-    "keep_key_items": true
+    "keep_key_items": true,
+    "surviving_members_return": true
   },
   "base_upkeep_per_survivor_per_tick": {
     "food": 0.5,
@@ -28,5 +29,15 @@
     "max": 300,
     "min_population": 3
   },
-  "team_out_of_ammo": "melee"
+  "team_out_of_ammo": "melee",
+  "actions": {
+    "search_lobby": {
+      "gain": {
+        "scrap": 3
+      },
+      "cooldown": 10
+    }
+  },
+  "generator_start_state": 1,
+  "price_rounding": "ceil"
 }
