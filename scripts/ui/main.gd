@@ -571,6 +571,8 @@ func _build_map_grid() -> Control:
 				var named := st != "unknown" or id == cur
 				b.text = ("> " if id == cur else "") + (str(Expedition.room(id).get("name", id)) if named else "？")
 				var rid := id
+				if Expedition.room(id).has("lock_text"):
+					b.tooltip_text = str(Expedition.room(id)["lock_text"])   # 锁门提示
 				b.pressed.connect(func(): Expedition.move(rid))
 				_upd(b, func(x): x.disabled = not Expedition.can_move(rid))
 			g.add_child(b)

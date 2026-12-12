@@ -123,30 +123,40 @@ func bot_step() -> void:
 		for i in GS.event_choices().size():
 			if GS.choose_event(i):
 				break
-	# 储藏室已设防、发电机还没到 Lv2 时，先攒废料升级发电机（保安室门锁需要 Lv2）
-	var save_for_gen: bool = GS.stages.has("P3") and int(GS.generator["level"]) < 2 and GS.is_fortified("f1_storage")
+	# P3 之后、发电机还没到 Lv2 时，先攒资源升级发电机（保安室门锁需要 Lv2）
+	var save_for_gen: bool = GS.stages.has("P3") and int(GS.generator["level"]) < 2
 	for id in ["stove", "purifier", "workbench", "bed", "locker", "weapon_rack", "barricade", "clinic"]:
 		if id == "locker" and GS.building_count("bed") < 3:
 			continue
-		if save_for_gen and id in ["bed", "locker", "barricade", "clinic"]:
+		if save_for_gen and id in ["bed", "locker", "barricade", "clinic", "weapon_rack"]:
 			continue
 		GS.build(id)
 	if int(GS.generator["level"]) >= 1:
 		GS.upgrade_generator()
 	if GS.can_craft("crowbar"):
 		GS.craft("crowbar")
-	# 分工：每步重新分配。按缺口优先：净水员、厨师各够全员消耗，再 1 名技工（维持发电机 + 零件），其余拾荒
+	# 分工：每步重新分配。食物/水低于上限的 60% 才派人生产，满了或够用就回去拾荒；
+	# 技工消耗废料换零件：只有零件不够（发电机 Lv2 需要）或废料宽裕时才上岗。
 	var pop: int = GS.population
-	var each := ceili(pop * 0.5 / 2.0)
-	var plan := [["purifier", each], ["cook", each], ["mechanic", 1]]
-	if GS.res("water") > GS.res("food"):
-		plan = [["cook", each], ["purifier", each], ["mechanic", 1]]
 	for j in GS.jobs.keys():
 		GS.jobs[j] = 0
-	for pl in plan:
-		if GS.job_available(pl[0]):
-			while GS.workers(pl[0]) < pl[1] and GS.scavengers() > 0:
-				GS.assign_job(pl[0], 1)
+	var want := {"cook": 0, "purifier": 0, "mechanic": 0}
+	var each := ceili(pop * 0.5 / 2.0)
+	if GS.res("food") < GS.cap_of("food") * 0.6:
+		want["cook"] = each
+	if GS.res("water") < GS.cap_of("water") * 0.6:
+		want["purifier"] = each
+	var gen2_parts := 0.0
+	if int(GS.generator["level"]) == 1:
+		gen2_parts = float(GS.generator_level_row(2).get("cost", {}).get("parts", 0))
+	if GS.res("parts") < gen2_parts or (not save_for_gen and GS.res("scrap") > 40.0):
+		want["mechanic"] = 1
+	var order := ["cook", "purifier"] if GS.res("food") <= GS.res("water") else ["purifier", "cook"]
+	order.append("mechanic")
+	for j in order:
+		if GS.job_available(j):
+			while GS.workers(j) < int(want[j]) and GS.scavengers() > 0:
+				GS.assign_job(j, 1)
 
 
 const PACING_MD := "res://tests/out/pacing.md"
@@ -288,7 +298,10 @@ func check_expedition_invariants(EX, where: String) -> void:
 func bot_expedition(EX) -> void:
 	var hero: Dictionary = GS.expedition["hero"]
 	if not EX.active() and not EX.in_combat():
+		var saving: bool = GS.stages.has("P3") and int(GS.generator["level"]) < 2
 		for c in ["pipe", "axe", "backpack", "riot_vest", "team_lv2"]:
+			if saving and c in ["backpack", "riot_vest", "team_lv2"]:
+				continue   # 攒发电机 Lv2 期间暂停非必要制作
 			if GS.can_craft(c):
 				GS.craft(c)
 		for w in hero["owned_weapons"]:
@@ -298,6 +311,8 @@ func bot_expedition(EX) -> void:
 			if GS.res("meds") >= 1:
 				EX.use_meds()
 			return
+		if not bot_has_goal(EX):
+			return   # 没有能去的目标（被门槛挡住）：留在基地干活，不做空跑
 		var need := 4.0 if not GS.flags.has("boss_bloater_dead") else 24.0
 		if GS.res("food") < need or GS.res("water") < need:
 			return
@@ -307,6 +322,7 @@ func bot_expedition(EX) -> void:
 		var meds := mini(2, int(GS.res("meds")))
 		var reserve := 0.0 if not GS.flags.has("boss_bloater_dead") else 10.0
 		var each := mini(int((EX.capacity() - meds - 4) / 2), int((minf(GS.res("food"), GS.res("water")) - reserve) / 1))
+		each = mini(each, 30)   # 一次探险用不了太多，带太多回来时基地已满会被丢掉
 		EX.set_plan_supply("meds", meds)
 		EX.set_plan_supply("food", each)
 		EX.set_plan_supply("water", each)
@@ -332,7 +348,9 @@ func bot_expedition(EX) -> void:
 			EX.choose_room_event(EX.room_event_choices().size() - 1)
 		return
 	EX.take_all()
-	EX.fortify()
+	# 攒发电机 Lv2 期间只做门槛需要的设防（储藏室）
+	if not (GS.stages.has("P3") and int(GS.generator["level"]) < 2) or str(GS.expedition["room"]) == "f1_storage":
+		EX.fortify()
 	if float(hero["hp"]) < EX.hero_max_hp() * 0.5 and EX.bag("meds") >= 1:
 		EX.use_meds()
 	var cost: Dictionary = EX.move_cost()
@@ -916,3 +934,17 @@ func test_timed_and_roster() -> void:
 			and is_equal_approx(float(GS.expedition["team"][0]["hp"]), hp_saved), "名单：再次出发时应保留受伤 HP %s，实际 %s" % [hp_saved, GS.expedition["team"][0]["hp"]])
 	check(EX.roster().size() == GS.population, "名单：名单人数应等于人口（%d / %d）" % [EX.roster().size(), GS.population])
 	print("timed/roster: done (move_seconds=%s search=%s full_heal=%s)" % [ms, tc.get("room_search_seconds", 0), full])
+
+
+## 出发前判断：还有没清空且能进的房间，或者储藏室需要回去设防
+func bot_has_goal(EX) -> bool:
+	for r in DB.map("f1").get("rooms", []):
+		var id := str(r["id"])
+		if r.has("exit_to") or bool(r.get("base", false)):
+			continue
+		if not EX.room_state(id)["cleared"] and EX.is_open(id):
+			return true
+	if not GS.is_fortified("f1_storage") and bool(EX.room_state("f1_storage")["cleared"]) \
+			and GS.res("scrap") >= float(DB.table("fortify", {}).get("cost", {}).get("scrap", 0)):
+		return true
+	return false

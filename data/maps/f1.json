@@ -78,9 +78,9 @@
       },
       "lore": 3,
       "lock": {
-        "generator_level": 2,
-        "text": "保安室的电子门锁没电，需要发电机 Lv2。"
-      }
+        "generator_level": 2
+      },
+      "lock_text": "保安室的电子门锁没电，需要发电机 Lv2。"
     },
     {
       "id": "f1_hall_a",
