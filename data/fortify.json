@@ -29,5 +29,6 @@
       }
     }
   },
-  "_note": "宿舍床位上限见 buildings.bed.max_bonus_from；厨房/医务室倍率见 jobs.*.multiplier_from"
+  "_note": "宿舍床位上限见 buildings.bed.max_bonus_from；厨房/医务室倍率见 jobs.*.multiplier_from",
+  "cost_source": "base"
 }

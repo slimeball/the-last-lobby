@@ -28,3 +28,13 @@ P1 1.5 min / 人口 0；P2 8.2 / 3；P3 14.5 / 5；F1 Boss 14.8 / 5；F1 全清 
 - 战斗无逃跑；敌人目标均匀随机（含主角）；基地敲门事件战斗仅主角参与。
 - 膨胀者死亡爆炸可导致团灭。
 - 2F 楼梯（需 card_blue）在阶段 3 前封锁。
+
+## 评审修复（g-4）与设计数据更新
+- 首领死亡爆炸改为先判胜利（清空房间、拿关键道具），再结算爆炸；胜利后的爆炸和非致死爆炸（`on_death.non_lethal`）不会把任何人打到 1 HP 以下。
+- 队员出发时记录原岗位，回来时恢复；阵亡队员不恢复。
+- `damage_all` 与 `_enemy_attack` 共用 `_remove_member_timer`。
+- 背包按 `team.stack_per_slot` 堆叠计格。
+- 基地主角回血读 `team.hero_base_regen_per_tick`；移动消耗人数是否含主角读 `move_cost.counts_hero`；设防扣费来源读 `fortify.cost_source`。
+- `member_full_heal_on_depart`：队员只在出发时新建，本来就是满血，所以 false 的含义（保留上次探险结束时的 HP？）需要设计确认。
+- 回归测试：tests/run_tests.gd 的 test_review_fixes、test_designer_stack_rules。
+- 最新节奏（seed 12345）：P1 1.5 / P2 8.2 / P3 14.5 / 1F 首领 15.2 / 1F 全清 15.2 分钟（首领战中阵亡 1 名队员，人口 4）。

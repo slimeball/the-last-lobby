@@ -38,7 +38,6 @@ var play_seconds: float = 0.0
 var outcome_context := ""          # "expedition"：事件结果作用在探险队（掉落进房间、战斗在房间里开打）
 
 ## 【临时默认值，策划数据里没有】主角在大厅（不在探险中）每 tick 回复的 HP。没有它的话，全灭后 HP=1 又没有药品时会卡死。
-const DEFAULT_BASE_HERO_REGEN_PER_TICK := 1.0
 
 
 func _ready() -> void:
@@ -453,10 +452,10 @@ func at_base() -> int:
 	return maxi(0, population - away())
 
 
-## 让一个人离开岗位（被抽去探险）：优先拾荒者，否则从人数最多的职业里抽。
-func free_one_worker() -> void:
+## 让一个人离开岗位（被抽去探险）：优先拾荒者，否则从人数最多的职业里抽。返回他原来的岗位 id。
+func free_one_worker() -> String:
 	if scavengers() > 0:
-		return
+		return DEFAULT_JOB
 	var best := ""
 	var best_n := 0
 	for k in jobs:
@@ -465,6 +464,8 @@ func free_one_worker() -> void:
 			best_n = int(jobs[k])
 	if best != "":
 		jobs[best] = best_n - 1
+		return best
+	return DEFAULT_JOB
 
 
 func job_available(job_id: String) -> bool:
@@ -1065,7 +1066,7 @@ func do_tick() -> void:
 	flags["starving"] = short
 	if not bool(expedition.get("active", false)):
 		var hero: Dictionary = expedition["hero"]
-		hero["hp"] = minf(armor_max_hp(str(hero["armor"])), float(hero["hp"]) + DEFAULT_BASE_HERO_REGEN_PER_TICK)
+		hero["hp"] = minf(armor_max_hp(str(hero["armor"])), float(hero["hp"]) + float(DataDB.table("team", {}).get("hero_base_regen_per_tick", 0)))
 	for j in DataDB.rows("jobs"):
 		var jid := str(j["id"])
 		var cnt := workers(jid)

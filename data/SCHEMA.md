@@ -36,3 +36,10 @@
 - fortify.json：cost、effects。
 - config.json：team_out_of_ammo、wipe{lose_backpack, hero_hp}、surviving_members_return、price_rounding、cap_overrides、generator_unlock_searches、arrival 区间。
 - 存档 expedition：active、floor、room、maps{floor:{room:{visited,cleared,looted,event_done,pile}}}、fortified、team[{name,hp,max_hp}]、backpack、backpack_slots、team_level、combat、pending_event、plan{members,supplies}、hero{hp,armor,owned_armors,weapons,owned_weapons}。
+
+## 评审修复与新数据（阶段 2 后续）
+- team.json：`stack_per_slot`（每种资源一格容量，未列出的按 1）、`member_full_heal_on_depart`、`hero_base_regen_per_tick`、`move_cost.counts_hero`。
+- enemies.json：`on_death.non_lethal`（爆炸最低把人打到 1 HP）；死亡爆炸在胜利判定之后结算，胜利后的爆炸一律不致死。
+- fortify.json：`cost_source`（base / backpack）。
+- config.json：`combat.allow_flee`、`combat.enemy_targeting`、`combat.base_event_combat`。
+- 存档：队员增加 `job`（出发前的岗位，回来时恢复）。

@@ -496,7 +496,7 @@ func _build_room(p: VBoxContainer) -> void:
 			var id: String = k
 			var b := _small_btn("拿 %s ×%s" % [DataDB.display_name(id), GameState._fmt(float(pile[id]))], func(): Expedition.take(id))
 			b.icon = AssetDB.icon("resource", id)
-			_upd(b, func(x): x.disabled = Expedition.free_slots() <= 0)
+			_upd(b, func(x): x.disabled = Expedition.bag_room_for(id) < 1.0)
 			g.add_child(b)
 		g.add_child(_small_btn("全部拿走", func(): Expedition.take_all()))
 		p.add_child(g)

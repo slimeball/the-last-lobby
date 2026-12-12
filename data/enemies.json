@@ -28,11 +28,12 @@
     "name": "臃肿者",
     "floor": "f1",
     "boss": true,
-    "hp": 30,
-    "damage": 3,
+    "hp": 45,
+    "damage": 4,
     "interval": 3.0,
     "on_death": {
-      "team_damage": 2
+      "team_damage": 2,
+      "non_lethal": true
     }
   },
   {

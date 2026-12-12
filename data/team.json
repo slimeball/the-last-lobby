@@ -35,7 +35,8 @@
     "large": {
       "food": 2,
       "water": 2
-    }
+    },
+    "counts_hero": true
   },
   "no_supply_damage_per_move": 2,
   "unlock": {
@@ -43,5 +44,17 @@
     "item": "crowbar"
   },
   "ammo_shared": true,
-  "fist_uses_slot": false
+  "fist_uses_slot": false,
+  "stack_per_slot": {
+    "food": 10,
+    "water": 10,
+    "scrap": 10,
+    "ammo": 10,
+    "parts": 5,
+    "chem": 5,
+    "meds": 1,
+    "battery": 1
+  },
+  "member_full_heal_on_depart": true,
+  "hero_base_regen_per_tick": 1
 }

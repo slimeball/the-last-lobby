@@ -40,5 +40,10 @@
   },
   "generator_start_state": 1,
   "price_rounding": "ceil",
-  "generator_unlock_searches": 3
+  "generator_unlock_searches": 3,
+  "combat": {
+    "allow_flee": false,
+    "enemy_targeting": "random_including_hero",
+    "base_event_combat": "hero_only"
+  }
 }

@@ -39,6 +39,8 @@ func _process(_d: float) -> bool:
 	test_team_weapon()
 	test_expedition_rules()
 	test_assets()
+	test_review_fixes()
+	test_designer_stack_rules()
 	print("")
 	for w in warns:
 		print("WARN: ", w)
@@ -646,3 +648,135 @@ func test_expedition_rules() -> void:
 	check(mw == (str(GS.team_level_row().get("fallback_weapon", "")) if mode == "melee" else ""), "队员没弹药应换 fallback_weapon，实际 " + mw)
 	GS.expedition["combat"] = {}
 	print("expedition rules: done")
+
+func _goto(EX, goal: String) -> bool:
+	var guard := 0
+	while str(GS.expedition["room"]) != goal and guard < 60:
+		guard += 1
+		if EX.in_combat():
+			for w in EX.hero_weapons():
+				EX.attack(w)
+			CLOCK.step(0.25)
+			continue
+		if not EX.room_event_choices().is_empty():
+			EX.choose_room_event(EX.room_event_choices().size() - 1)
+			continue
+		var path: Array = EX.find_path(str(GS.expedition["room"]), goal, false)
+		if path.is_empty():
+			return false
+		EX.move(path[0])
+	return str(GS.expedition["room"]) == goal
+
+
+func _setup_expedition() -> void:
+	GS.new_game(31)
+	CLOCK.from_dict({})
+	GS.population = 6
+	GS.buildings["bed"] = 6
+	GS.key_items["crowbar"] = 1
+	GS.generator["level"] = 1
+	GS.resources["food"] = 80.0
+	GS.resources["water"] = 80.0
+	GS.check_stages()
+
+
+func test_review_fixes() -> void:
+	var EX = root.get_node("Expedition")
+	var boss_room := ""
+	var boss_id := ""
+	for r in DB.map("f1").get("rooms", []):
+		if bool(r.get("boss", false)):
+			boss_room = str(r["id"])
+			boss_id = str(r.get("enemies", ["bloater"])[0])
+	var od: Dictionary = DB.row("enemies", boss_id).get("on_death", {})
+	var expl := float(od.get("team_damage", 0))
+
+	# 1) 首领死亡爆炸：先判胜利，爆炸不致死
+	_setup_expedition()
+	EX.set_plan_members(0)
+	EX.set_plan_supply("food", 40)
+	EX.set_plan_supply("water", 40)
+	GS.gain_weapon("axe")
+	GS.gain_armor("riot_vest")
+	check(EX.depart("f1"), "回归1：应能出发")
+	check(_goto(EX, boss_room) and EX.in_combat(), "回归1：应到达首领房间并开战（%s）" % boss_room)
+	for e in EX.combat().get("enemies", []):
+		e["hp"] = 1.0
+	GS.expedition["hero"]["hp"] = 1.0
+	EX.attack("axe")   # 主角 1 HP 时打出最后一击，死亡爆炸紧随其后
+	check(EX.active(), "回归1：主角 1 HP 打死首领，爆炸不应导致全灭")
+	check(bool(EX.room_state(boss_room)["cleared"]), "回归1：首领房间应已清空")
+	check(GS.has_item("card_blue"), "回归1：应拿到蓝色门禁卡")
+	check(bool(GS.flags.get("boss_" + boss_id + "_dead", false)), "回归1：首领死亡标记")
+	check(float(GS.expedition["hero"]["hp"]) >= 1.0, "回归1：爆炸后主角 HP 不低于 1")
+	GS.expedition["team"] = [{"name": "T", "hp": 1.0, "max_hp": 8.0, "job": "scavenger"}]
+	GS.expedition["hero"]["hp"] = 1.0
+	EX.start_combat(["wanderer"], false)
+	EX.damage_all(expl, true)
+	check(is_equal_approx(float(GS.expedition["hero"]["hp"]), 1.0) and GS.expedition["team"].size() == 1 \
+		and is_equal_approx(float(GS.expedition["team"][0]["hp"]), 1.0), "回归1：不致死爆炸后全员最低 1 HP")
+	GS.expedition["team"][0]["hp"] = 8.0
+	GS.expedition["hero"]["hp"] = 10.0
+	EX.damage_all(expl, true)
+	check(is_equal_approx(float(GS.expedition["team"][0]["hp"]), 8.0 - expl), "回归1：爆炸伤害应等于数据里的 %s" % expl)
+	GS.expedition["combat"] = {}
+
+	# 2) 队员原岗位：没拾荒者时抽走厨师，回来恢复
+	_setup_expedition()
+	GS.buildings["stove"] = 1
+	GS.jobs = {"cook": 6}
+	check(GS.scavengers() == 0, "回归2：前置条件，没有拾荒者")
+	EX.set_plan_members(1)
+	EX.set_plan_supply("food", 10)
+	EX.set_plan_supply("water", 10)
+	check(EX.depart("f1"), "回归2：应能出发")
+	check(int(GS.jobs.get("cook", 0)) == 5, "回归2：出发时厨师 6→5，实际 %d" % int(GS.jobs.get("cook", 0)))
+	check(str(GS.expedition["team"][0].get("job", "")) == "cook", "回归2：应记录原岗位 cook")
+	var saved: Dictionary = GS.to_dict()
+	GS.from_dict(saved)
+	check(str(GS.expedition["team"][0].get("job", "")) == "cook", "回归2：存档往返保留原岗位")
+	EX.go_home()
+	check(int(GS.jobs.get("cook", 0)) == 6, "回归2：回来后厨师应恢复为 6，实际 %d" % int(GS.jobs.get("cook", 0)))
+	EX.depart("f1")
+	GS.expedition["team"][0]["hp"] = 0.0
+	EX.wipe()
+	check(int(GS.jobs.get("cook", 0)) == 5 and GS.population == 5, "回归2：阵亡队员不恢复岗位（cook=%d pop=%d）" % [int(GS.jobs.get("cook", 0)), GS.population])
+
+	# 3) damage_all 打死第一名队员，members_t 同步缩短且不错位
+	_setup_expedition()
+	EX.set_plan_members(2)
+	EX.set_plan_supply("food", 10)
+	EX.set_plan_supply("water", 10)
+	check(EX.depart("f1"), "回归3：应能出发")
+	EX.start_combat(["wanderer"], false)
+	var team: Array = GS.expedition["team"]
+	check(team.size() == 2, "回归3：需要 2 名队员，实际 %d" % team.size())
+	if team.size() == 2:
+		team[0]["name"] = "M0"
+		team[1]["name"] = "M1"
+		team[0]["hp"] = 1.0
+		EX.combat()["members_t"] = [0.3, 1.7]
+		EX.damage_all(1.0)
+		var mt: Array = EX.combat().get("members_t", [])
+		var names := []
+		for m in GS.expedition["team"]:
+			names.append(m["name"])
+		check(names == ["M1"], "回归3：M0 应阵亡，剩 %s" % str(names))
+		check(mt.size() == 1 and is_equal_approx(float(mt[0]), 1.7), "回归3：members_t 应只剩 M1 的 1.7，实际 %s" % str(mt))
+	print("review fixes: done")
+
+
+func test_designer_stack_rules() -> void:
+	var EX = root.get_node("Expedition")
+	var st: Dictionary = DB.table("team", {}).get("stack_per_slot", {})
+	check(EX.slots_of({"food": 10}) == 1 and EX.slots_of({"food": 11}) == 2, "堆叠：食物 10 个 1 格、11 个 2 格")
+	check(EX.slots_of({"parts": 5, "meds": 1}) == 2, "堆叠：零件 5 个 1 格 + 药品 1 个 1 格")
+	check(EX.slots_of({"meds": 2}) == 2, "堆叠：药品 2 个 2 格")
+	_setup_expedition()
+	EX.set_plan_members(0)
+	EX.plan()["supplies"] = {}
+	GS.resources["food"] = 999.0
+	EX.set_plan_supply("food", 999)
+	check(int(EX.plan()["supplies"].get("food", 0)) == EX.capacity() * int(st.get("food", 1)), "堆叠：计划食物上限应为 容量×每格数，实际 %s" % str(EX.plan()["supplies"]))
+	EX.plan()["supplies"] = {}
+	print("stack rules: done (stack_per_slot=%s)" % str(st))

@@ -136,8 +136,9 @@ func set_plan_members(n: int) -> void:
 
 func set_plan_supply(res_id: String, n: int) -> void:
 	var s: Dictionary = plan()["supplies"]
-	var others := slots_of(s) - int(ceil(float(s.get(res_id, 0))))
-	n = clampi(n, 0, mini(int(floor(GameState.res(res_id))), capacity() - others))
+	var others := slots_of(s) - slots_of_amount(res_id, float(s.get(res_id, 0)))
+	var room := (capacity() - others) * stack_size(res_id)
+	n = clampi(n, 0, mini(int(floor(GameState.res(res_id))), room))
 	if n <= 0:
 		s.erase(res_id)
 	else:
@@ -148,11 +149,29 @@ func capacity() -> int:
 	return int(ex().get("backpack_slots", 20))
 
 
+## team.stack_per_slot：每种资源一格能放多少；没写的资源按 1 个一格。
+func stack_size(id: String) -> int:
+	var st: Dictionary = team_cfg().get("stack_per_slot", {})
+	return maxi(1, int(st.get(id, 1)))
+
+
+func slots_of_amount(id: String, amount: float) -> int:
+	return int(ceil(amount / float(stack_size(id)) - 0.0001))
+
+
 func slots_of(bag: Dictionary) -> int:
 	var n := 0
 	for k in bag:
-		n += int(ceil(float(bag[k]) - 0.0001))
+		n += slots_of_amount(str(k), float(bag[k]))
 	return n
+
+
+## 在当前背包状态下，res_id 还能再放多少个。
+func bag_room_for(id: String) -> float:
+	var st := stack_size(id)
+	var partial := fmod(bag(id), float(st))
+	var free_in_partial := (float(st) - partial) if partial > 0.0001 else 0.0
+	return free_in_partial + float(maxi(0, free_slots())) * float(st)
 
 
 func backpack() -> Dictionary:
@@ -214,8 +233,9 @@ func depart(floor_id: String = "f1") -> bool:
 	ex()["team"] = team
 	ex()["active"] = true
 	for i in int(p["members"]):
-		GameState.free_one_worker()
-		team.append({"name": "队员 %d" % (i + 1), "hp": member_hp_max(), "max_hp": member_hp_max()})
+		var job: String = GameState.free_one_worker()   # 记录原岗位，回来时恢复
+		# team.member_full_heal_on_depart：队员每次出发都是满血（新组的队员本来就是满血）
+		team.append({"name": "队员 %d" % (i + 1), "hp": member_hp_max(), "max_hp": member_hp_max(), "job": job})
 	ex()["floor"] = floor_id
 	var entry := str(DataDB.map(floor_id).get("entry", ""))
 	ex()["room"] = entry
@@ -227,8 +247,9 @@ func depart(floor_id: String = "f1") -> bool:
 	return true
 
 
-## 回到大厅：背包卸到基地（超出上限的部分丢掉），活着的队员回到基地（拾荒者）。
+## 回到大厅：背包卸到基地（超出上限的部分丢掉），活着的队员回到基地并恢复出发前的岗位。
 func go_home(reason: String = "") -> void:
+	_restore_team_jobs()
 	var lost := []
 	for k in backpack().keys():
 		var amt := bag(k)
@@ -248,7 +269,16 @@ func go_home(reason: String = "") -> void:
 
 
 ## 全灭（已确认规则）：背包清空、主角 HP = on_team_wipe.hero_hp、关键道具不受影响、活着的队员回到大厅、阵亡的已在阵亡时移除。
+## 活着回来的队员回到原岗位；阵亡的队员出发时已从原岗位扣掉，不再恢复（等于该岗位 -1）。
+func _restore_team_jobs() -> void:
+	for m in ex()["team"]:
+		var job := str(m.get("job", GameState.DEFAULT_JOB))
+		if job != GameState.DEFAULT_JOB and float(m.get("hp", 0)) > 0.0:
+			GameState.jobs[job] = int(GameState.jobs.get(job, 0)) + 1
+
+
 func wipe() -> void:
+	_restore_team_jobs()
 	var w = DataDB.cfg("on_team_wipe", {})
 	if not (w is Dictionary):
 		w = {}
@@ -286,6 +316,9 @@ func move_cost() -> Dictionary:
 ## 每走一步的补给消耗；队伍人数（含主角）达到 large_team_size 时用 large
 func move_cost_for(size: int) -> Dictionary:
 	var mc: Dictionary = team_cfg().get("move_cost", {})
+	# size 为含主角的人数；team.move_cost.counts_hero = false 时不算主角
+	if not bool(mc.get("counts_hero", true)):
+		size -= 1
 	if size >= int(mc.get("large_team_size", 3)):
 		return mc.get("large", {})
 	return mc.get("small", {})
@@ -399,7 +432,7 @@ func take(res_id: String, amount: float = -1.0) -> float:
 	var p := pile()
 	var have := float(p.get(res_id, 0))
 	var n := have if amount < 0 else minf(amount, have)
-	n = minf(n, float(free_slots()))
+	n = minf(n, bag_room_for(res_id))
 	n = floorf(n + 0.0001)
 	if n <= 0:
 		return 0.0
@@ -434,7 +467,16 @@ func can_fortify() -> bool:
 	var id := str(ex()["room"])
 	var f = DataDB.table("fortify", {})
 	return bool(room(id).get("fortify", false)) and room_state(id)["cleared"] and not GameState.is_fortified(id) \
-		and f is Dictionary and GameState.can_afford(f.get("cost", {}))
+		and f is Dictionary and _fortify_can_afford(f.get("cost", {}))
+
+
+## fortify.cost_source："base"（已确认）从基地仓库扣，"backpack" 从背包扣。
+func _fortify_from_base() -> bool:
+	return str(DataDB.table("fortify", {}).get("cost_source", "base")) == "base"
+
+
+func _fortify_can_afford(cost: Dictionary) -> bool:
+	return GameState.can_afford(cost) if _fortify_from_base() else bag_can_afford(cost)
 
 
 ## 设防：花费从基地仓库扣（fortify.cost）。效果由 GameState 的查询函数按 fortified 列表自动生效。
@@ -442,7 +484,11 @@ func fortify() -> bool:
 	if not can_fortify():
 		return false
 	var id := str(ex()["room"])
-	GameState.spend(DataDB.table("fortify", {}).get("cost", {}))
+	var cost: Dictionary = DataDB.table("fortify", {}).get("cost", {})
+	if _fortify_from_base():
+		GameState.spend(cost)
+	else:
+		bag_spend(cost)
 	ex()["fortified"].append(id)
 	GameState.add_log("%s 设防完成，成了据点的一部分。" % str(room(id).get("name", id)))
 	return true
@@ -656,7 +702,7 @@ func attack(w: String) -> bool:
 	var t := _target()
 	_hit_enemy(t, float(wr.get("damage", 1)), float(wr.get("stun", 0.0)))
 	AssetDB.play_sfx("weapon_" + w)
-	_check_win()
+	_finish_hits()
 	return true
 
 
@@ -671,9 +717,11 @@ func _hit_enemy(e: Dictionary, dmg: float, stun: float) -> void:
 		GameState.add_log("%s 倒下了。" % str(er.get("name", e["id"])))
 		AssetDB.play_sfx("enemy_death")
 		var od: Dictionary = er.get("on_death", {})
-		if od.has("team_damage"):
-			GameState.add_log("它爆开了，全队 -%s HP。" % GameState._fmt(float(od["team_damage"])))
-			damage_all(float(od["team_damage"]))
+		if od.has("team_damage") and in_combat():
+			# 先不结算：等胜利判定之后再爆，避免爆炸把胜利变成全灭
+			var pend: Array = combat().get("pending_explosions", [])
+			pend.append({"damage": float(od["team_damage"]), "non_lethal": bool(od.get("non_lethal", false))})
+			combat()["pending_explosions"] = pend
 
 
 ## 队员武器：team_level 对应武器；需要弹药且背包里没有时按 config.team_out_of_ammo 处理（melee→fallback_weapon，stop→不攻击）
@@ -705,18 +753,58 @@ func use_meds() -> bool:
 	return true
 
 
-func damage_all(d: float) -> void:
-	for m in ex()["team"].duplicate():
+func damage_all(d: float, non_lethal: bool = false) -> void:
+	var team: Array = ex()["team"]
+	for i in range(team.size() - 1, -1, -1):
+		var m: Dictionary = team[i]
 		m["hp"] = float(m["hp"]) - d
-		if float(m["hp"]) <= 0.0:
+		if non_lethal:
+			m["hp"] = maxf(1.0, float(m["hp"]))
+		elif float(m["hp"]) <= 0.0:
 			_member_dies(m)
-	_damage_hero(d)
+			_remove_member_timer(i)
+	_damage_hero(d, non_lethal)
 
 
-func _damage_hero(d: float) -> void:
+## 队员阵亡后，同步删掉它在战斗里的攻击计时，后面队员的计时才不会错位。
+func _remove_member_timer(i: int) -> void:
+	if not in_combat():
+		return
+	var mt: Array = combat().get("members_t", [])
+	if i >= 0 and i < mt.size():
+		mt.remove_at(i)
+
+
+var _pending_explosions: Array = []
+
+
+## 把攒下的死亡爆炸结算掉。战斗已胜利结束时一律不致死（最低 1 HP，不会全灭）。
+func _resolve_explosions(after_victory: bool) -> void:
+	var pend: Array = _pending_explosions
+	_pending_explosions = []
+	for x in pend:
+		var nl := bool(x["non_lethal"]) or after_victory
+		GameState.add_log("它爆开了，全队 -%s HP。" % GameState._fmt(float(x["damage"])))
+		damage_all(float(x["damage"]), nl)
+
+
+## 攻击结算：先判胜利（清空房间、给战利品/关键道具），再结算死亡爆炸。
+func _finish_hits() -> bool:
+	if in_combat():
+		_pending_explosions = combat().get("pending_explosions", [])
+		combat()["pending_explosions"] = []
+	var won := _check_win()
+	if not _pending_explosions.is_empty():
+		_resolve_explosions(won)
+	return won
+
+
+func _damage_hero(d: float, non_lethal: bool = false) -> void:
 	var hero: Dictionary = ex()["hero"]
 	hero["hp"] = float(hero["hp"]) - d
-	if float(hero["hp"]) <= 0.0:
+	if non_lethal:
+		hero["hp"] = maxf(1.0, float(hero["hp"]))
+	elif float(hero["hp"]) <= 0.0:
 		var at_base := bool(combat().get("at_base", false))
 		combat()["active"] = false
 		combat_ended.emit(false)
@@ -751,7 +839,9 @@ func advance(dt: float) -> void:
 			_wallet_spend(wr.get("uses", {}))
 			c["members_t"][i] = float(c["members_t"][i]) + float(wr.get("cooldown", 2.0))
 			_hit_enemy(_target(), float(wr.get("damage", 1)), 0.0)
-	if _check_win():
+			if not in_combat():
+				break
+	if _finish_hits():
 		return
 	# 敌人
 	for e in c["enemies"].duplicate():
@@ -796,7 +886,7 @@ func _enemy_attack(e: Dictionary, er: Dictionary) -> void:
 		m["hp"] = float(m["hp"]) - dmg
 		if float(m["hp"]) <= 0.0:
 			_member_dies(m)
-			combat()["members_t"].remove_at(pick - 1)
+			_remove_member_timer(pick - 1)
 
 
 func _check_win() -> bool:
