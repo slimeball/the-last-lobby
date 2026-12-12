@@ -286,7 +286,7 @@ func _build_lobby(p: VBoxContainer) -> void:
 		var btn := _button(str(r.get("name", id)), func(): GameState.craft(id))
 		btn.custom_minimum_size = Vector2(150, 22)
 		var gives: Dictionary = r.get("gives", {})
-		var ic_kind := "weapon" if r.has("gives_weapon") else ("armor" if r.has("gives_armor") else "item")
+		var ic_kind := "weapon" if r.has("gives_weapon") else ("armor" if r.has("gives_armor") else ("item" if not gives.is_empty() else "craft"))
 		var ic_id := str(r.get("gives_weapon", r.get("gives_armor", gives.keys()[0] if not gives.is_empty() else id)))
 		btn.icon = AssetDB.icon(ic_kind, ic_id)
 		cg.add_child(btn)
