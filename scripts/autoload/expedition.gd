@@ -232,10 +232,16 @@ func depart(floor_id: String = "f1") -> bool:
 	var team := []
 	ex()["team"] = team
 	ex()["active"] = true
-	for i in int(p["members"]):
+	var picks := pick_members(int(p["members"]))
+	for m in picks:
 		var job: String = GameState.free_one_worker()   # 记录原岗位，回来时恢复
-		# team.member_full_heal_on_depart：队员每次出发都是满血（新组的队员本来就是满血）
-		team.append({"name": "队员 %d" % (i + 1), "hp": member_hp_max(), "max_hp": member_hp_max(), "job": job})
+		m["job"] = job
+		# team.member_full_heal_on_depart = true：出发时满血；false：保留上次回来时的 HP（在基地每 tick 回复）
+		if bool(team_cfg().get("member_full_heal_on_depart", true)):
+			m["hp"] = member_hp_max()
+		m["max_hp"] = member_hp_max()
+		m["hp"] = minf(float(m["hp"]), member_hp_max())
+		team.append(m)
 	ex()["floor"] = floor_id
 	var entry := str(DataDB.map(floor_id).get("entry", ""))
 	ex()["room"] = entry
@@ -245,6 +251,70 @@ func depart(floor_id: String = "f1") -> bool:
 	GameState.add_log("你撕开封条，带着 %d 名队员走出大厅。" % team.size())
 	AssetDB.play_music("explore")
 	return true
+
+
+## 持久队员名单（expedition.roster）：每个幸存者一个实体 {name, hp, max_hp}，存档保存。
+## 名单长度始终等于人口；名单里不在当前队伍中的人就是在基地的人。
+## 在外面的队员 id（按 id 判断，读档后对象不再是同一个引用）
+func _away_ids() -> Array:
+	var ids := []
+	if active():
+		for m in ex()["team"]:
+			ids.append(int(m.get("id", -1)))
+	return ids
+
+
+func roster() -> Array:
+	if not ex().has("roster") or not (ex()["roster"] is Array):
+		ex()["roster"] = []
+	return ex()["roster"]
+
+
+func sync_roster() -> void:
+	var r := roster()
+	# 读档后队伍和名单是两份拷贝：把队伍里的最新状态写回名单
+	if active():
+		for tm in ex()["team"]:
+			for i in r.size():
+				if int(r[i].get("id", -1)) == int(tm.get("id", -2)) and not is_same(r[i], tm):
+					r[i] = tm
+	var away_ids := _away_ids()
+	while r.size() < GameState.population:
+		ex()["roster_seq"] = int(ex().get("roster_seq", 0)) + 1
+		r.append({"id": int(ex()["roster_seq"]), "name": "队员 %d" % int(ex()["roster_seq"]), "hp": member_hp_max(), "max_hp": member_hp_max()})
+	while r.size() > GameState.population:
+		var idx := -1
+		for i in range(r.size() - 1, -1, -1):
+			if not away_ids.has(int(r[i].get("id", -1))):
+				idx = i
+				break
+		if idx < 0:
+			break
+		r.remove_at(idx)
+	for m in r:
+		if not away_ids.has(int(m.get("id", -1))):
+			m["max_hp"] = member_hp_max()
+			m["hp"] = minf(float(m.get("hp", member_hp_max())), member_hp_max())
+
+
+## 选出发队员：优先 HP 高的在基地成员
+func pick_members(n: int) -> Array:
+	sync_roster()
+	var pool := roster().duplicate()
+	pool.sort_custom(func(a, b): return float(a["hp"]) > float(b["hp"]))
+	return pool.slice(0, n)
+
+
+## 基地每个 tick：在基地的队员按 team.member_base_regen_per_tick 回血（没写则不回）。
+func base_regen_tick() -> void:
+	sync_roster()
+	var regen := float(team_cfg().get("member_base_regen_per_tick", 0))
+	if regen <= 0.0:
+		return
+	var away_ids := _away_ids()
+	for m in roster():
+		if not away_ids.has(int(m.get("id", -1))):
+			m["hp"] = minf(member_hp_max(), float(m["hp"]) + regen)
 
 
 ## 回到大厅：背包卸到基地（超出上限的部分丢掉），活着的队员回到基地并恢复出发前的岗位。
@@ -300,6 +370,11 @@ func wipe() -> void:
 
 func _member_dies(m: Dictionary, log_it: bool = true) -> void:
 	ex()["team"].erase(m)
+	var r := roster()
+	for i in r.size():
+		if int(r[i].get("id", -1)) == int(m.get("id", -2)):
+			r.remove_at(i)
+			break
 	GameState.population = maxi(0, GameState.population - 1)
 	if log_it:
 		GameState.add_log("%s 倒下了，再也没有起来。" % str(m.get("name", "队员")))
@@ -324,8 +399,38 @@ func move_cost_for(size: int) -> Dictionary:
 	return mc.get("small", {})
 
 
+## team.move_seconds：每走一步的实时耗时（秒）；没写或 0 时移动瞬间完成。
+func move_seconds() -> float:
+	return maxf(0.0, float(team_cfg().get("move_seconds", 0)))
+
+
+## team.room_search_seconds：进入未清空、没有敌人的房间后搜索的耗时（秒）；没写或 0 时立即完成。
+func search_seconds() -> float:
+	return maxf(0.0, float(team_cfg().get("room_search_seconds", 0)))
+
+
+func is_walking() -> bool:
+	return active() and not ex().get("walk", {}).is_empty()
+
+
+func is_searching() -> bool:
+	return active() and not ex().get("search", {}).is_empty()
+
+
+func busy() -> bool:
+	return is_walking() or is_searching()
+
+
+## 行进 / 搜索进度 0..1（界面进度条用）；不忙时为 0。
+func busy_progress() -> float:
+	var a: Dictionary = ex().get("walk", {}) if is_walking() else (ex().get("search", {}) if is_searching() else {})
+	if a.is_empty():
+		return 0.0
+	return clampf(float(a.get("t", 0)) / maxf(0.001, float(a.get("dur", 1))), 0.0, 1.0)
+
+
 func can_move(to: String) -> bool:
-	return active() and not in_combat() and str(ex().get("pending_event", "")) == "" \
+	return active() and not in_combat() and not busy() and str(ex().get("pending_event", "")) == "" \
 		and neighbors(str(ex()["room"])).has(to) and is_open(to)
 
 
@@ -340,9 +445,16 @@ func move(to: String) -> bool:
 	_pay_step()
 	if not active():
 		return true   # 断补给掉血导致全灭
+	if move_seconds() > 0.0:
+		ex()["walk"] = {"to": to, "t": 0.0, "dur": move_seconds()}
+		return true
+	_arrive(to)
+	return true
+
+
+func _arrive(to: String) -> void:
 	ex()["room"] = to
 	_enter(to)
-	return true
 
 
 func _pay_step() -> void:
@@ -370,9 +482,18 @@ func _enter(id: String) -> void:
 		start_combat(r["enemies"], false)
 		return
 	if not bool(st["cleared"]):
-		_on_cleared(id)
+		_begin_clear(id)
 	elif bool(r.get("safe_room", false)):
 		heal_all()
+
+
+## 清空房间：有 room_search_seconds 时先搜索一段时间，结束后才 _on_cleared。
+func _begin_clear(id: String) -> void:
+	if search_seconds() > 0.0 and active():
+		ex()["search"] = {"room": id, "t": 0.0, "dur": search_seconds()}
+		GameState.add_log("你们开始搜索%s。" % str(room(id).get("name", id)))
+		return
+	_on_cleared(id)
 
 
 func heal_all() -> void:
@@ -467,7 +588,19 @@ func can_fortify() -> bool:
 	var id := str(ex()["room"])
 	var f = DataDB.table("fortify", {})
 	return bool(room(id).get("fortify", false)) and room_state(id)["cleared"] and not GameState.is_fortified(id) \
-		and f is Dictionary and _fortify_can_afford(f.get("cost", {}))
+		and f is Dictionary and _fortify_can_afford(f.get("cost", {})) \
+		and GameState.cond_met(f.get("requires", {})) and _gate_met(f.get("requires_resources", {})) \
+		and GameState.cond_met(room(id).get("fortify_requires", {})) and _gate_met(room(id).get("fortify_requires_resources", {}))
+
+
+## 可选的资源门槛：{"scrap": 10} 表示基地仓库至少有这么多（不消耗）。没写则不限制。
+func _gate_met(gate) -> bool:
+	if not (gate is Dictionary):
+		return true
+	for k in gate:
+		if GameState.res(str(k)) + 0.0001 < float(gate[k]):
+			return false
+	return true
 
 
 ## fortify.cost_source："base"（已确认）从基地仓库扣，"backpack" 从背包扣。
@@ -544,7 +677,14 @@ func retreat() -> bool:
 	if bool(room(str(ex()["room"])).get("base", false)):
 		go_home()
 		return true
-	for step in path_home():
+	var path := path_home()
+	if move_seconds() > 0.0:
+		if busy():
+			return false
+		if not path.is_empty():
+			move(path[0])   # 有行进时间时一次只走一步，由玩家 / 脚本继续
+		return true
+	for step in path:
 		if not active():
 			break
 		move(step)
@@ -816,7 +956,30 @@ func _damage_hero(d: float, non_lethal: bool = false) -> void:
 			wipe()
 
 
+func _advance_timed(dt: float) -> void:
+	if not active():
+		ex()["walk"] = {}
+		ex()["search"] = {}
+		return
+	if is_walking():
+		var w: Dictionary = ex()["walk"]
+		w["t"] = float(w["t"]) + dt
+		if float(w["t"]) >= float(w["dur"]):
+			var to := str(w["to"])
+			ex()["walk"] = {}
+			_arrive(to)
+		return
+	if is_searching():
+		var sr: Dictionary = ex()["search"]
+		sr["t"] = float(sr["t"]) + dt
+		if float(sr["t"]) >= float(sr["dur"]):
+			var rid := str(sr["room"])
+			ex()["search"] = {}
+			_on_cleared(rid)
+
+
 func advance(dt: float) -> void:
+	_advance_timed(dt)
 	if not in_combat():
 		return
 	var c := combat()
@@ -901,5 +1064,5 @@ func _check_win() -> bool:
 		AssetDB.play_music("lobby")
 	elif active():
 		AssetDB.play_music("explore")
-		_on_cleared(str(ex()["room"]))
+		_begin_clear(str(ex()["room"]))
 	return true

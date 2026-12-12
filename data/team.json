@@ -55,6 +55,9 @@
     "meds": 1,
     "battery": 1
   },
-  "member_full_heal_on_depart": true,
-  "hero_base_regen_per_tick": 1
+  "member_full_heal_on_depart": false,
+  "hero_base_regen_per_tick": 1,
+  "move_seconds": 4,
+  "room_search_seconds": 5,
+  "member_base_regen_per_tick": 1
 }

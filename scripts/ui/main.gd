@@ -479,6 +479,27 @@ func _build_room(p: VBoxContainer) -> void:
 	var rid := str(GameState.expedition["room"])
 	var r := Expedition.room(rid)
 	p.add_child(_label("当前位置：%s%s" % [r.get("name", rid), "（安全屋）" if bool(r.get("safe_room", false)) else ""], C_ACCENT))
+	# 行进 / 搜索进度条（team.move_seconds / room_search_seconds）
+	var busy_lbl := _label("", C_DIM)
+	p.add_child(busy_lbl)
+	var busy_bar := ProgressBar.new()
+	busy_bar.show_percentage = false
+	busy_bar.custom_minimum_size = Vector2(0, 6)
+	busy_bar.max_value = 1.0
+	busy_bar.step = 0.0
+	p.add_child(busy_bar)
+	_upd(busy_bar, func(x):
+		x.visible = Expedition.busy()
+		x.value = Expedition.busy_progress())
+	_upd(busy_lbl, func(x):
+		x.visible = Expedition.busy()
+		if Expedition.is_walking():
+			var to := str(GameState.expedition.get("walk", {}).get("to", ""))
+			x.text = "正在前往%s…" % str(Expedition.room(to).get("name", to))
+		elif Expedition.is_searching():
+			x.text = "正在搜索…"
+		else:
+			x.text = "")
 	var ch := Expedition.room_event_choices()
 	if not ch.is_empty():
 		p.add_child(_label(str(DataDB.row("events", str(GameState.expedition["pending_event"])).get("text", "")), C_WARN, FS, true))

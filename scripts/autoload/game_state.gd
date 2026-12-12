@@ -175,6 +175,12 @@ func from_dict(d: Dictionary) -> void:
 		expedition[k] = ex[k]
 	expedition["backpack_slots"] = int(expedition["backpack_slots"])
 	expedition["team_level"] = int(expedition["team_level"])
+	if expedition.get("roster", []) is Array and expedition.get("team", []) is Array:
+		var ros: Array = expedition.get("roster", [])
+		for tm in expedition["team"]:
+			for i in ros.size():
+				if int(ros[i].get("id", -1)) == int(tm.get("id", -2)):
+					ros[i] = tm
 	if not fist_uses_slot():
 		expedition["hero"]["weapons"].erase("fist")
 	for k in ["combat", "plan"]:
@@ -321,6 +327,8 @@ func cond_met(c) -> bool:
 					return false
 			"cleared":
 				pass
+			"text":
+				pass   # 锁门提示文字，不是条件
 			_:
 				push_warning("GameState: 未知条件 %s" % k)
 				return false
@@ -1064,6 +1072,7 @@ func do_tick() -> void:
 				short = true
 			resources[id] = maxf(0.0, res(id) - need)
 	flags["starving"] = short
+	Expedition.base_regen_tick()
 	if not bool(expedition.get("active", false)):
 		var hero: Dictionary = expedition["hero"]
 		hero["hp"] = minf(armor_max_hp(str(hero["armor"])), float(hero["hp"]) + float(DataDB.table("team", {}).get("hero_base_regen_per_tick", 0)))

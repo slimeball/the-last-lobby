@@ -43,3 +43,10 @@
 - fortify.json：`cost_source`（base / backpack）。
 - config.json：`combat.allow_flee`、`combat.enemy_targeting`、`combat.base_event_combat`。
 - 存档：队员增加 `job`（出发前的岗位，回来时恢复）。
+
+## 计时、队员持久化与可选门槛
+- team.json：`move_seconds`（每步实时行进秒数，带进度条；缺省 0 = 瞬间）、`room_search_seconds`（进入未清空且无敌人的房间、或战斗胜利后，搜索多少秒才清空并发放物品；缺省 0）、`member_full_heal_on_depart`（false 时队员保留上次的 HP）、`member_base_regen_per_tick`（在基地的队员每个 tick 回血；缺省 0）。
+- 存档：`expedition.roster`（每个幸存者一个实体 {id, name, hp, max_hp}）、`roster_seq`、`walk`、`search`。
+- 房间 `lock` 里的 `text` 只是提示文字，不当作条件。
+- 可选门槛（当前数据没有，没写就不限制）：`fortify.requires` / 房间 `fortify_requires`（与其他条件同格式）、`fortify.requires_resources` / 房间 `fortify_requires_resources`（基地至少要有这么多，不消耗）。首领房门用房间 `lock`。
+- 可选节奏：`config.pacing.p3_to_f1_clear_min_minutes`（P3 → 1 楼清空的下限分钟数；没有时测试默认 10）。
