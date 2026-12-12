@@ -1,0 +1,32 @@
+{
+  "version": "0.1",
+  "tick_seconds": 10,
+  "debug_tick_seconds": 1,
+  "offline_progress": false,
+  "combat_mode": "manual_player_auto_team",
+  "on_team_wipe": {
+    "lose_backpack": true,
+    "hero_hp": 1,
+    "dead_members_permanent": true,
+    "save_continues": true,
+    "keep_key_items": true
+  },
+  "base_upkeep_per_survivor_per_tick": {
+    "food": 0.5,
+    "water": 0.5
+  },
+  "starvation": {
+    "leave_interval_seconds": 60
+  },
+  "survivor_arrival": {
+    "min_seconds": 40,
+    "max_seconds": 70,
+    "min_generator_state": 2
+  },
+  "base_event_check_seconds": {
+    "min": 180,
+    "max": 300,
+    "min_population": 3
+  },
+  "team_out_of_ammo": "melee"
+}

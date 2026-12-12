@@ -1,0 +1,46 @@
+{
+  "hero_weapon_slots": 3,
+  "meds_heal": 10,
+  "meds_cooldown": 5,
+  "levels": [
+    {
+      "level": 1,
+      "weapon": "pipe",
+      "hp": 8
+    },
+    {
+      "level": 2,
+      "weapon": "axe",
+      "hp": 14
+    },
+    {
+      "level": 3,
+      "weapon": "pistol",
+      "hp": 20,
+      "fallback_weapon": "axe"
+    }
+  ],
+  "max_members": {
+    "f1": 2,
+    "f2": 3,
+    "b1": 3
+  },
+  "backpack_slots": 20,
+  "move_cost": {
+    "small": {
+      "food": 1,
+      "water": 1
+    },
+    "large_team_size": 3,
+    "large": {
+      "food": 2,
+      "water": 2
+    }
+  },
+  "no_supply_damage_per_move": 2,
+  "unlock": {
+    "population": 5,
+    "item": "crowbar"
+  },
+  "ammo_shared": true
+}

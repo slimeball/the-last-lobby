@@ -1,0 +1,48 @@
+[
+  {
+    "id": "fist",
+    "name": "拳头",
+    "damage": 1,
+    "cooldown": 2.0
+  },
+  {
+    "id": "pipe",
+    "name": "钢管",
+    "damage": 2,
+    "cooldown": 2.0
+  },
+  {
+    "id": "axe",
+    "name": "消防斧",
+    "damage": 4,
+    "cooldown": 2.5
+  },
+  {
+    "id": "baton",
+    "name": "电击棍",
+    "damage": 3,
+    "cooldown": 1.5,
+    "stun": 1.0,
+    "uses": {
+      "battery": 0.2
+    }
+  },
+  {
+    "id": "pistol",
+    "name": "手枪",
+    "damage": 6,
+    "cooldown": 2.0,
+    "uses": {
+      "ammo": 1
+    }
+  },
+  {
+    "id": "shotgun",
+    "name": "霰弹枪",
+    "damage": 12,
+    "cooldown": 3.0,
+    "uses": {
+      "ammo": 1
+    }
+  }
+]

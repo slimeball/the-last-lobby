@@ -1,0 +1,124 @@
+[
+  {
+    "id": "bed",
+    "name": "床位",
+    "unlock": {
+      "generator_level": 1
+    },
+    "cost": {
+      "scrap": 10
+    },
+    "growth": 1.25,
+    "max": 8,
+    "max_bonus_from": {
+      "f1_dorm": 8
+    },
+    "effect": {
+      "pop_cap": 1
+    }
+  },
+  {
+    "id": "locker",
+    "name": "储物柜",
+    "unlock": {
+      "population": 2
+    },
+    "cost": {
+      "scrap": 15
+    },
+    "growth": 1.4,
+    "max": 5,
+    "effect": {
+      "all_caps": 50
+    }
+  },
+  {
+    "id": "stove",
+    "name": "简易灶台",
+    "unlock": {
+      "population": 3
+    },
+    "cost": {
+      "scrap": 20
+    },
+    "max": 1,
+    "effect": {
+      "enable_job": "cook"
+    }
+  },
+  {
+    "id": "purifier",
+    "name": "净水器",
+    "unlock": {
+      "population": 3
+    },
+    "cost": {
+      "scrap": 20,
+      "parts": 2
+    },
+    "max": 1,
+    "effect": {
+      "enable_job": "purifier"
+    }
+  },
+  {
+    "id": "workbench",
+    "name": "工作台",
+    "unlock": {
+      "population": 4
+    },
+    "cost": {
+      "scrap": 30
+    },
+    "max": 1,
+    "effect": {
+      "enable_job": "mechanic",
+      "enable": "crafting"
+    }
+  },
+  {
+    "id": "clinic",
+    "name": "医务角",
+    "unlock": {
+      "ever_had": "meds"
+    },
+    "cost": {
+      "scrap": 25,
+      "parts": 5
+    },
+    "max": 1,
+    "effect": {
+      "enable_job": "medic"
+    }
+  },
+  {
+    "id": "barricade",
+    "name": "路障",
+    "unlock": {
+      "event_seen": "night_raid"
+    },
+    "cost": {
+      "scrap": 20
+    },
+    "growth": 1.5,
+    "max": 3,
+    "effect": {
+      "raid_loss_reduction": 0.25
+    }
+  },
+  {
+    "id": "weapon_rack",
+    "name": "武器架",
+    "unlock": {
+      "built": "workbench"
+    },
+    "cost": {
+      "scrap": 25,
+      "parts": 5
+    },
+    "max": 1,
+    "effect": {
+      "enable_job": "guard"
+    }
+  }
+]

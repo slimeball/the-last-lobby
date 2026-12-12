@@ -1,0 +1,112 @@
+[
+  {
+    "id": "crowbar",
+    "name": "撬棍",
+    "cost": {
+      "scrap": 8,
+      "parts": 2
+    },
+    "gives": {
+      "crowbar": 1
+    },
+    "once": true
+  },
+  {
+    "id": "pipe",
+    "name": "钢管",
+    "cost": {
+      "scrap": 5
+    },
+    "gives_weapon": "pipe",
+    "once": true
+  },
+  {
+    "id": "axe",
+    "name": "消防斧",
+    "cost": {
+      "scrap": 15,
+      "parts": 3
+    },
+    "gives_weapon": "axe",
+    "once": true
+  },
+  {
+    "id": "baton",
+    "name": "电击棍",
+    "cost": {
+      "parts": 10,
+      "battery": 2
+    },
+    "gives_weapon": "baton",
+    "once": true
+  },
+  {
+    "id": "shotgun",
+    "name": "霰弹枪",
+    "cost": {
+      "parts": 20,
+      "chem": 10
+    },
+    "requires_fortified": "b1_armory",
+    "gives_weapon": "shotgun",
+    "once": true
+  },
+  {
+    "id": "riot_vest",
+    "name": "防暴背心",
+    "cost": {
+      "scrap": 20,
+      "parts": 10
+    },
+    "requires_cleared": "f1_security",
+    "gives_armor": "riot_vest",
+    "once": true
+  },
+  {
+    "id": "hazmat",
+    "name": "生化防护服",
+    "cost": {
+      "parts": 15,
+      "chem": 10
+    },
+    "gives_armor": "hazmat",
+    "once": true
+  },
+  {
+    "id": "backpack",
+    "name": "战术背包",
+    "cost": {
+      "scrap": 20,
+      "parts": 8
+    },
+    "effect": {
+      "backpack_slots": 10
+    },
+    "once": true
+  },
+  {
+    "id": "team_lv2",
+    "name": "队员武装 Lv2",
+    "cost": {
+      "scrap": 30,
+      "parts": 10
+    },
+    "effect": {
+      "team_level": 2
+    },
+    "once": true
+  },
+  {
+    "id": "team_lv3",
+    "name": "队员武装 Lv3",
+    "cost": {
+      "parts": 20,
+      "chem": 10
+    },
+    "requires_fortified": "b1_armory",
+    "effect": {
+      "team_level": 3
+    },
+    "once": true
+  }
+]

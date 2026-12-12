@@ -1,0 +1,154 @@
+{
+  "id": "b1",
+  "name": "地下室",
+  "grid": [
+    4,
+    3
+  ],
+  "entry": "b1_elevator",
+  "rooms": [
+    {
+      "id": "b1_zero",
+      "name": "零号收容室",
+      "pos": [
+        0,
+        0
+      ],
+      "lock": {
+        "generator_level": 3
+      },
+      "enemies": [
+        "subject_zero"
+      ],
+      "boss": true,
+      "lore": 15,
+      "ending": true
+    },
+    {
+      "id": "b1_control",
+      "name": "中央控制室",
+      "pos": [
+        1,
+        0
+      ],
+      "enemies": [
+        "heavy_guard",
+        "heavy_guard"
+      ],
+      "lore": 14,
+      "loot": {
+        "ammo": 15
+      }
+    },
+    {
+      "id": "b1_isolation",
+      "name": "隔离区",
+      "pos": [
+        2,
+        0
+      ],
+      "enemies": [
+        "licker",
+        "licker"
+      ],
+      "event": "living_researcher",
+      "lore": 13
+    },
+    {
+      "id": "b1_samples",
+      "name": "样本库",
+      "pos": [
+        3,
+        0
+      ],
+      "enemies": [
+        "licker"
+      ],
+      "loot": {
+        "chem": 15
+      },
+      "lore": 11
+    },
+    {
+      "id": "b1_incinerator",
+      "name": "焚化间",
+      "pos": [
+        0,
+        1
+      ],
+      "enemies": [
+        "freezer"
+      ],
+      "loot": {
+        "radio_part": 1
+      }
+    },
+    {
+      "id": "b1_generator",
+      "name": "发电机房",
+      "pos": [
+        1,
+        1
+      ],
+      "enemies": [
+        "heavy_guard",
+        "licker"
+      ],
+      "lore": 12,
+      "repair": "generator_lv3",
+      "loot": {
+        "ammo": 10
+      }
+    },
+    {
+      "id": "b1_cold",
+      "name": "冷库",
+      "pos": [
+        2,
+        1
+      ],
+      "enemies": [
+        "freezer",
+        "freezer"
+      ],
+      "fortify": true
+    },
+    {
+      "id": "b1_armory",
+      "name": "军械库",
+      "pos": [
+        3,
+        1
+      ],
+      "enemies": [
+        "heavy_guard",
+        "heavy_guard"
+      ],
+      "loot": {
+        "ammo": 30,
+        "parts": 15
+      },
+      "fortify": true
+    },
+    {
+      "id": "b1_parking",
+      "name": "地下停车场",
+      "pos": [
+        1,
+        2
+      ],
+      "safe_room": true,
+      "event": "working_car",
+      "lore": 10
+    },
+    {
+      "id": "b1_elevator",
+      "name": "货运电梯",
+      "pos": [
+        3,
+        2
+      ],
+      "exit_to": "f2_elevator"
+    }
+  ]
+}

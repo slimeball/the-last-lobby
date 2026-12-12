@@ -1,0 +1,62 @@
+[
+  {
+    "id": "scrap",
+    "name": "废料",
+    "cap": 100
+  },
+  {
+    "id": "food",
+    "name": "食物",
+    "cap": 100
+  },
+  {
+    "id": "water",
+    "name": "净水",
+    "cap": 100
+  },
+  {
+    "id": "parts",
+    "name": "零件",
+    "cap": 50
+  },
+  {
+    "id": "chem",
+    "name": "化学试剂",
+    "cap": 50
+  },
+  {
+    "id": "meds",
+    "name": "药品",
+    "cap": 20
+  },
+  {
+    "id": "ammo",
+    "name": "弹药",
+    "cap": 60
+  },
+  {
+    "id": "battery",
+    "name": "电池",
+    "cap": 10
+  },
+  {
+    "id": "crowbar",
+    "name": "撬棍",
+    "key_item": true
+  },
+  {
+    "id": "card_blue",
+    "name": "蓝色门禁卡",
+    "key_item": true
+  },
+  {
+    "id": "card_red",
+    "name": "红色门禁卡",
+    "key_item": true
+  },
+  {
+    "id": "radio_part",
+    "name": "无线电零件",
+    "key_item": true
+  }
+]

@@ -1,0 +1,401 @@
+{
+ "resource/scrap": {
+  "name_zh": "废料",
+  "path": "res://assets/icons/resources/scrap.png"
+ },
+ "resource/food": {
+  "name_zh": "食物",
+  "path": "res://assets/icons/resources/food.png"
+ },
+ "resource/water": {
+  "name_zh": "净水",
+  "path": "res://assets/icons/resources/water.png"
+ },
+ "resource/parts": {
+  "name_zh": "零件",
+  "path": "res://assets/icons/resources/parts.png"
+ },
+ "resource/chem": {
+  "name_zh": "化学试剂",
+  "path": "res://assets/icons/resources/chem.png"
+ },
+ "resource/meds": {
+  "name_zh": "药品",
+  "path": "res://assets/icons/resources/meds.png"
+ },
+ "resource/ammo": {
+  "name_zh": "弹药",
+  "path": "res://assets/icons/resources/ammo.png"
+ },
+ "resource/battery": {
+  "name_zh": "电池",
+  "path": "res://assets/icons/resources/battery.png"
+ },
+ "resource/key_items": {
+  "name_zh": "关键道具",
+  "path": "res://assets/icons/resources/key_items.png",
+  "note": "generic 关键道具 icon; no data id"
+ },
+ "building/bed": {
+  "name_zh": "床位",
+  "path": "res://assets/icons/buildings/bed.png"
+ },
+ "building/locker": {
+  "name_zh": "储物柜",
+  "path": "res://assets/icons/buildings/locker.png"
+ },
+ "building/stove": {
+  "name_zh": "简易灶台",
+  "path": "res://assets/icons/buildings/stove.png"
+ },
+ "building/purifier": {
+  "name_zh": "净水器",
+  "path": "res://assets/icons/buildings/purifier.png"
+ },
+ "building/workbench": {
+  "name_zh": "工作台",
+  "path": "res://assets/icons/buildings/workbench.png"
+ },
+ "building/clinic": {
+  "name_zh": "医务角",
+  "path": "res://assets/icons/buildings/clinic.png"
+ },
+ "building/barricade": {
+  "name_zh": "路障",
+  "path": "res://assets/icons/buildings/barricade.png"
+ },
+ "building/weapon_rack": {
+  "name_zh": "武器架",
+  "path": "res://assets/icons/buildings/weapon_rack.png"
+ },
+ "building/generator": {
+  "name_zh": "应急发电机",
+  "path": "res://assets/icons/buildings/generator.png",
+  "note": "no data id (generator.json has no id field); kept as generator"
+ },
+ "job/scavenger": {
+  "name_zh": "拾荒者",
+  "path": "res://assets/icons/jobs/scavenger.png"
+ },
+ "job/cook": {
+  "name_zh": "厨师",
+  "path": "res://assets/icons/jobs/cook.png"
+ },
+ "job/purifier": {
+  "name_zh": "净水员",
+  "path": "res://assets/icons/jobs/purifier.png"
+ },
+ "job/mechanic": {
+  "name_zh": "技工",
+  "path": "res://assets/icons/jobs/mechanic.png"
+ },
+ "job/medic": {
+  "name_zh": "医护",
+  "path": "res://assets/icons/jobs/medic.png"
+ },
+ "job/guard": {
+  "name_zh": "守卫",
+  "path": "res://assets/icons/jobs/guard.png"
+ },
+ "job/gardener": {
+  "name_zh": "园丁",
+  "path": "res://assets/icons/jobs/gardener.png"
+ },
+ "job/researcher": {
+  "name_zh": "研究员",
+  "path": "res://assets/icons/jobs/researcher.png"
+ },
+ "weapon/fist": {
+  "name_zh": "拳头",
+  "path": "res://assets/icons/weapons/fist.png"
+ },
+ "weapon/pipe": {
+  "name_zh": "钢管",
+  "path": "res://assets/icons/weapons/pipe.png"
+ },
+ "weapon/axe": {
+  "name_zh": "消防斧",
+  "path": "res://assets/icons/weapons/axe.png"
+ },
+ "weapon/baton": {
+  "name_zh": "电击棍",
+  "path": "res://assets/icons/weapons/baton.png"
+ },
+ "weapon/pistol": {
+  "name_zh": "手枪",
+  "path": "res://assets/icons/weapons/pistol.png"
+ },
+ "weapon/shotgun": {
+  "name_zh": "霰弹枪",
+  "path": "res://assets/icons/weapons/shotgun.png"
+ },
+ "armor/clothes": {
+  "name_zh": "便服",
+  "path": "res://assets/icons/armors/clothes.png"
+ },
+ "armor/labcoat": {
+  "name_zh": "实验服",
+  "path": "res://assets/icons/armors/labcoat.png"
+ },
+ "armor/riot_vest": {
+  "name_zh": "防暴背心",
+  "path": "res://assets/icons/armors/riot_vest.png"
+ },
+ "armor/hazmat": {
+  "name_zh": "生化防护服",
+  "path": "res://assets/icons/armors/hazmat.png"
+ },
+ "enemy/wanderer": {
+  "name_zh": "游荡者",
+  "path": "res://assets/icons/enemies/wanderer.png"
+ },
+ "enemy/rats": {
+  "name_zh": "变异鼠群",
+  "path": "res://assets/icons/enemies/rats.png"
+ },
+ "enemy/crawler": {
+  "name_zh": "爬行者",
+  "path": "res://assets/icons/enemies/crawler.png"
+ },
+ "enemy/bloater": {
+  "name_zh": "臃肿者",
+  "path": "res://assets/icons/enemies/bloater.png"
+ },
+ "enemy/researcher_z": {
+  "name_zh": "研究员丧尸",
+  "path": "res://assets/icons/enemies/researcher_z.png"
+ },
+ "enemy/howler": {
+  "name_zh": "嚎叫者",
+  "path": "res://assets/icons/enemies/howler.png"
+ },
+ "enemy/spitter": {
+  "name_zh": "酸液喷吐者",
+  "path": "res://assets/icons/enemies/spitter.png"
+ },
+ "enemy/director": {
+  "name_zh": "德克主任",
+  "path": "res://assets/icons/enemies/director.png"
+ },
+ "enemy/heavy_guard": {
+  "name_zh": "重装保安",
+  "path": "res://assets/icons/enemies/heavy_guard.png"
+ },
+ "enemy/licker": {
+  "name_zh": "舔食者",
+  "path": "res://assets/icons/enemies/licker.png"
+ },
+ "enemy/freezer": {
+  "name_zh": "冷库怪",
+  "path": "res://assets/icons/enemies/freezer.png"
+ },
+ "enemy/subject_zero": {
+  "name_zh": "零号实验体",
+  "path": "res://assets/icons/enemies/subject_zero.png"
+ },
+ "item/crowbar": {
+  "name_zh": "撬棍",
+  "path": "res://assets/icons/items/crowbar.png",
+  "note": "also a resource id in resources.json (key_item)"
+ },
+ "item/card_blue": {
+  "name_zh": "蓝色门禁卡",
+  "path": "res://assets/icons/items/card_blue.png",
+  "note": "also a resource id in resources.json (key_item)"
+ },
+ "item/card_red": {
+  "name_zh": "红色门禁卡",
+  "path": "res://assets/icons/items/card_red.png",
+  "note": "also a resource id in resources.json (key_item)"
+ },
+ "item/radio_part": {
+  "name_zh": "无线电零件",
+  "path": "res://assets/icons/items/radio_part.png",
+  "note": "also a resource id in resources.json (key_item)"
+ },
+ "item/radio": {
+  "name_zh": "无线电",
+  "path": "res://assets/icons/items/radio.png",
+  "note": "no table id; appears only as the \"radio\" string in generator.json levels[2].unlocks"
+ },
+ "map/unknown": {
+  "name_zh": "未知房间",
+  "path": "res://assets/icons/map/unknown.png"
+ },
+ "map/cleared": {
+  "name_zh": "已清空",
+  "path": "res://assets/icons/map/cleared.png"
+ },
+ "map/fortified": {
+  "name_zh": "已设防",
+  "path": "res://assets/icons/map/fortified.png"
+ },
+ "map/locked": {
+  "name_zh": "上锁",
+  "path": "res://assets/icons/map/locked.png"
+ },
+ "map/boss": {
+  "name_zh": "首领",
+  "path": "res://assets/icons/map/boss.png"
+ },
+ "map/safe_room": {
+  "name_zh": "安全屋",
+  "path": "res://assets/icons/map/safe_room.png"
+ },
+ "map/base": {
+  "name_zh": "基地（大厅）",
+  "path": "res://assets/icons/map/base.png"
+ },
+ "music/boss_battle": {
+  "name_zh": "首领战",
+  "path": "res://assets/audio/music/boss_battle.ogg"
+ },
+ "music/ending_hopeful": {
+  "name_zh": "结局",
+  "path": "res://assets/audio/music/ending_hopeful.ogg"
+ },
+ "music/exploration": {
+  "name_zh": "探险",
+  "path": "res://assets/audio/music/exploration.ogg"
+ },
+ "music/lobby_ambient": {
+  "name_zh": "大厅环境",
+  "path": "res://assets/audio/music/lobby_ambient.ogg"
+ },
+ "sfx/ui_click": {
+  "name_zh": "按钮点击",
+  "path": "res://assets/audio/sfx/ui_click.ogg"
+ },
+ "sfx/ui_error": {
+  "name_zh": "操作失败/不可用 (extra)",
+  "path": "res://assets/audio/sfx/ui_error.ogg"
+ },
+ "sfx/generator_start": {
+  "name_zh": "发电机启动",
+  "path": "res://assets/audio/sfx/generator_start.ogg"
+ },
+ "sfx/generator_stop": {
+  "name_zh": "发电机熄灭",
+  "path": "res://assets/audio/sfx/generator_stop.ogg"
+ },
+ "sfx/refuel": {
+  "name_zh": "补充燃料",
+  "path": "res://assets/audio/sfx/refuel.ogg"
+ },
+ "sfx/survivor_arrive": {
+  "name_zh": "幸存者到来",
+  "path": "res://assets/audio/sfx/survivor_arrive.ogg"
+ },
+ "sfx/hit_taken": {
+  "name_zh": "受击",
+  "path": "res://assets/audio/sfx/hit_taken.ogg"
+ },
+ "sfx/weapon_fist": {
+  "name_zh": "拳头攻击",
+  "path": "res://assets/audio/sfx/weapon_fist.ogg"
+ },
+ "sfx/weapon_pipe": {
+  "name_zh": "钢管攻击",
+  "path": "res://assets/audio/sfx/weapon_pipe.ogg"
+ },
+ "sfx/weapon_axe": {
+  "name_zh": "消防斧攻击",
+  "path": "res://assets/audio/sfx/weapon_axe.ogg"
+ },
+ "sfx/weapon_baton": {
+  "name_zh": "电击棍攻击",
+  "path": "res://assets/audio/sfx/weapon_baton.ogg"
+ },
+ "sfx/weapon_pistol": {
+  "name_zh": "手枪攻击",
+  "path": "res://assets/audio/sfx/weapon_pistol.ogg"
+ },
+ "sfx/weapon_shotgun": {
+  "name_zh": "霰弹枪攻击",
+  "path": "res://assets/audio/sfx/weapon_shotgun.ogg"
+ },
+ "sfx/enemy_death": {
+  "name_zh": "敌人死亡",
+  "path": "res://assets/audio/sfx/enemy_death.ogg"
+ },
+ "sfx/keycard_swipe": {
+  "name_zh": "门禁刷卡",
+  "path": "res://assets/audio/sfx/keycard_swipe.ogg"
+ },
+ "sfx/alarm": {
+  "name_zh": "警报",
+  "path": "res://assets/audio/sfx/alarm.ogg"
+ },
+ "sfx/radio_static": {
+  "name_zh": "无线电杂音",
+  "path": "res://assets/audio/sfx/radio_static.ogg"
+ },
+ "sfx/victory_jingle": {
+  "name_zh": "胜利/首领击败 (extra)",
+  "path": "res://assets/audio/sfx/victory_jingle.ogg"
+ },
+ "ui/bar_bg": {
+  "name_zh": "bar_bg",
+  "path": "res://assets/ui/bar_bg.png"
+ },
+ "ui/bar_fill_cyan": {
+  "name_zh": "bar_fill_cyan",
+  "path": "res://assets/ui/bar_fill_cyan.png"
+ },
+ "ui/bar_fill_green": {
+  "name_zh": "bar_fill_green",
+  "path": "res://assets/ui/bar_fill_green.png"
+ },
+ "ui/bar_fill_red": {
+  "name_zh": "bar_fill_red",
+  "path": "res://assets/ui/bar_fill_red.png"
+ },
+ "ui/button_danger": {
+  "name_zh": "button_danger",
+  "path": "res://assets/ui/button_danger.png"
+ },
+ "ui/button_disabled": {
+  "name_zh": "button_disabled",
+  "path": "res://assets/ui/button_disabled.png"
+ },
+ "ui/button_hover": {
+  "name_zh": "button_hover",
+  "path": "res://assets/ui/button_hover.png"
+ },
+ "ui/button_normal": {
+  "name_zh": "button_normal",
+  "path": "res://assets/ui/button_normal.png"
+ },
+ "ui/button_pressed": {
+  "name_zh": "button_pressed",
+  "path": "res://assets/ui/button_pressed.png"
+ },
+ "ui/divider": {
+  "name_zh": "divider",
+  "path": "res://assets/ui/divider.png"
+ },
+ "ui/input": {
+  "name_zh": "input",
+  "path": "res://assets/ui/input.png"
+ },
+ "ui/panel": {
+  "name_zh": "panel",
+  "path": "res://assets/ui/panel.png"
+ },
+ "ui/panel_double": {
+  "name_zh": "panel_double",
+  "path": "res://assets/ui/panel_double.png"
+ },
+ "ui/pip_off": {
+  "name_zh": "pip_off",
+  "path": "res://assets/ui/pip_off.png"
+ },
+ "ui/pip_on": {
+  "name_zh": "pip_on",
+  "path": "res://assets/ui/pip_on.png"
+ },
+ "font/main": {
+  "name_zh": "标题+正文像素字体 (Fusion Pixel 12px, 简体)",
+  "path": "res://assets/fonts/fusion-pixel-12px-proportional-zh_hans.ttf"
+ }
+}

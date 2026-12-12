@@ -1,0 +1,45 @@
+{
+  "cost": {
+    "scrap": 15
+  },
+  "effects": {
+    "f1_dorm": {
+      "bed_max": 8
+    },
+    "f1_kitchen": {
+      "job_multiplier": {
+        "cook": 1.5
+      }
+    },
+    "f1_storage": {
+      "unlock": "generator_lv2"
+    },
+    "f1_infirmary": {
+      "job_multiplier": {
+        "medic": 1.5
+      }
+    },
+    "f2_greenhouse": {
+      "unlock_job": "gardener"
+    },
+    "f2_lab_a": {
+      "unlock_job": "researcher"
+    },
+    "f2_monitor": {
+      "raid_loss_reduction": 0.3
+    },
+    "b1_armory": {
+      "unlock": [
+        "mechanic_ammo",
+        "shotgun",
+        "team_lv3"
+      ]
+    },
+    "b1_cold": {
+      "caps": {
+        "food": 100,
+        "water": 100
+      }
+    }
+  }
+}

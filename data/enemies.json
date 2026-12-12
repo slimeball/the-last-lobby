@@ -1,0 +1,122 @@
+[
+  {
+    "id": "wanderer",
+    "name": "游荡者",
+    "floor": "f1",
+    "hp": 6,
+    "damage": 1,
+    "interval": 2.5
+  },
+  {
+    "id": "rats",
+    "name": "变异鼠群",
+    "floor": "f1",
+    "hp": 3,
+    "damage": 1,
+    "interval": 1.5
+  },
+  {
+    "id": "crawler",
+    "name": "爬行者",
+    "floor": "f1",
+    "hp": 5,
+    "damage": 2,
+    "interval": 3.0
+  },
+  {
+    "id": "bloater",
+    "name": "臃肿者",
+    "floor": "f1",
+    "boss": true,
+    "hp": 30,
+    "damage": 3,
+    "interval": 3.0,
+    "on_death": {
+      "team_damage": 2
+    }
+  },
+  {
+    "id": "researcher_z",
+    "name": "研究员丧尸",
+    "floor": "f2",
+    "hp": 12,
+    "damage": 2,
+    "interval": 2.5
+  },
+  {
+    "id": "howler",
+    "name": "嚎叫者",
+    "floor": "f2",
+    "hp": 10,
+    "damage": 1,
+    "interval": 2.0,
+    "summon": {
+      "after": 8,
+      "enemy": "wanderer"
+    }
+  },
+  {
+    "id": "spitter",
+    "name": "酸液喷吐者",
+    "floor": "f2",
+    "hp": 14,
+    "damage": 3,
+    "interval": 3.0
+  },
+  {
+    "id": "director",
+    "name": "德克主任",
+    "floor": "f2",
+    "boss": true,
+    "hp": 60,
+    "damage": 5,
+    "interval": 3.0,
+    "phase2": {
+      "hp_below": 0.5,
+      "interval": 2.0
+    }
+  },
+  {
+    "id": "heavy_guard",
+    "name": "重装保安",
+    "floor": "b1",
+    "hp": 30,
+    "damage": 4,
+    "interval": 3.0
+  },
+  {
+    "id": "licker",
+    "name": "舔食者",
+    "floor": "b1",
+    "hp": 20,
+    "damage": 3,
+    "interval": 1.5
+  },
+  {
+    "id": "freezer",
+    "name": "冷库怪",
+    "floor": "b1",
+    "hp": 25,
+    "damage": 3,
+    "interval": 2.5,
+    "on_hit": {
+      "hero_cooldown_add": 1.0
+    }
+  },
+  {
+    "id": "subject_zero",
+    "name": "零号实验体",
+    "floor": "b1",
+    "boss": true,
+    "hp": 150,
+    "damage": 8,
+    "interval": 3.0,
+    "phase2": {
+      "hp_below": 0.5,
+      "regen": {
+        "amount": 5,
+        "every": 10
+      }
+    }
+  }
+]

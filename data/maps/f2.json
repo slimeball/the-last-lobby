@@ -1,0 +1,172 @@
+{
+  "id": "f2",
+  "name": "二楼",
+  "grid": [
+    4,
+    3
+  ],
+  "entry": "f2_stairs",
+  "rooms": [
+    {
+      "id": "f2_elevator",
+      "name": "货运电梯",
+      "pos": [
+        0,
+        0
+      ],
+      "lock": {
+        "item": "card_red",
+        "generator_level": 2
+      },
+      "exit_to": "b1_elevator"
+    },
+    {
+      "id": "f2_director",
+      "name": "主任办公室",
+      "pos": [
+        1,
+        0
+      ],
+      "enemies": [
+        "director"
+      ],
+      "boss": true,
+      "loot": {
+        "card_red": 1
+      },
+      "lore": 9
+    },
+    {
+      "id": "f2_archive",
+      "name": "档案室",
+      "pos": [
+        2,
+        0
+      ],
+      "enemies": [
+        "spitter",
+        "spitter"
+      ],
+      "weapon": "pistol",
+      "loot": {
+        "ammo": 12
+      },
+      "lore": 8
+    },
+    {
+      "id": "f2_meeting",
+      "name": "会议室",
+      "pos": [
+        3,
+        0
+      ],
+      "event": "evac_plan",
+      "lore": 7
+    },
+    {
+      "id": "f2_decon",
+      "name": "消毒通道",
+      "pos": [
+        0,
+        1
+      ],
+      "event": "decon",
+      "armor": "hazmat"
+    },
+    {
+      "id": "f2_lab_b",
+      "name": "生物实验室 B",
+      "pos": [
+        1,
+        1
+      ],
+      "enemies": [
+        "researcher_z",
+        "researcher_z",
+        "researcher_z"
+      ],
+      "event": "pod_person"
+    },
+    {
+      "id": "f2_lab_a",
+      "name": "生物实验室 A",
+      "pos": [
+        2,
+        1
+      ],
+      "enemies": [
+        "spitter"
+      ],
+      "loot": {
+        "chem": 10
+      },
+      "lore": 5,
+      "fortify": true
+    },
+    {
+      "id": "f2_monitor",
+      "name": "监控室",
+      "pos": [
+        3,
+        1
+      ],
+      "enemies": [
+        "howler",
+        "researcher_z"
+      ],
+      "weapon": "baton",
+      "lore": 6,
+      "fortify": true
+    },
+    {
+      "id": "f2_greenhouse",
+      "name": "温室",
+      "pos": [
+        0,
+        2
+      ],
+      "safe_room": true,
+      "loot": {
+        "food": 20
+      },
+      "fortify": true
+    },
+    {
+      "id": "f2_admin",
+      "name": "行政办公室",
+      "pos": [
+        1,
+        2
+      ],
+      "enemies": [
+        "howler"
+      ],
+      "loot": {
+        "scrap": 20,
+        "battery": 5
+      },
+      "lore": 4
+    },
+    {
+      "id": "f2_hall",
+      "name": "2F 走廊",
+      "pos": [
+        2,
+        2
+      ],
+      "enemies": [
+        "researcher_z",
+        "researcher_z"
+      ]
+    },
+    {
+      "id": "f2_stairs",
+      "name": "楼梯间",
+      "pos": [
+        3,
+        2
+      ],
+      "exit_to": "f1_stairs"
+    }
+  ]
+}

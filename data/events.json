@@ -1,0 +1,192 @@
+[
+  {
+    "id": "night_raid",
+    "type": "base",
+    "min_population": 5,
+    "text": "深夜，铁门被撞得砰砰响。",
+    "effect": {
+      "lose_pct": {
+        "scrap": 0.1,
+        "food": 0.1
+      },
+      "death_chance": 0.2
+    }
+  },
+  {
+    "id": "fever",
+    "type": "base",
+    "text": "有人发烧了，额头烫得吓人。",
+    "choices": [
+      {
+        "text": "给药（1 药品）",
+        "cost": {
+          "meds": 1
+        },
+        "result": "病人退烧了。"
+      }
+    ],
+    "timeout": 30,
+    "timeout_result": {
+      "text": "没撑过去。",
+      "population": -1
+    }
+  },
+  {
+    "id": "quarrel",
+    "type": "base",
+    "min_population": 6,
+    "text": "两个人为了一罐豆子吵起来。",
+    "choices": [
+      {
+        "text": "没收食物",
+        "cost": {
+          "food": 5
+        },
+        "result": "大家安静下来。"
+      },
+      {
+        "text": "不管",
+        "chance": {
+          "p": 0.1,
+          "population": -1,
+          "text": "其中一人摔门走了。"
+        }
+      }
+    ]
+  },
+  {
+    "id": "knock",
+    "type": "base",
+    "stage": "P3",
+    "text": "门外传来敲门声。",
+    "choices": [
+      {
+        "text": "开门",
+        "random": [
+          {
+            "p": 0.6,
+            "population": 1,
+            "text": "一个浑身是灰的人挤了进来。"
+          },
+          {
+            "p": 0.4,
+            "combat": [
+              "wanderer"
+            ],
+            "text": "门口站着的已经不是人了。"
+          }
+        ]
+      },
+      {
+        "text": "不开",
+        "result": "敲门声渐渐停了。"
+      }
+    ]
+  },
+  {
+    "id": "radio_noise",
+    "type": "base",
+    "stage": "P4",
+    "text": "收音机里传来断断续续的杂音……"
+  },
+  {
+    "id": "blood_trail",
+    "type": "room",
+    "text": "地上一道拖拽的血迹，一直通向保安室。"
+  },
+  {
+    "id": "freezer_sound",
+    "type": "room",
+    "text": "食堂冷柜里有东西在动。",
+    "choices": [
+      {
+        "text": "打开",
+        "random": [
+          {
+            "p": 0.5,
+            "combat": [
+              "crawler"
+            ]
+          },
+          {
+            "p": 0.5,
+            "loot": {
+              "food": 15
+            }
+          }
+        ]
+      },
+      {
+        "text": "离开"
+      }
+    ]
+  },
+  {
+    "id": "hidden_survivor",
+    "type": "room",
+    "text": "床底下有人在发抖。",
+    "chance": 0.5,
+    "effect": {
+      "population": 1
+    }
+  },
+  {
+    "id": "pod_person",
+    "type": "room",
+    "text": "培养舱里的人还在呼吸。",
+    "choices": [
+      {
+        "text": "救出来",
+        "effect": {
+          "population": 1
+        },
+        "risk": {
+          "p": 0.3,
+          "trigger": "fever"
+        }
+      },
+      {
+        "text": "离开"
+      }
+    ]
+  },
+  {
+    "id": "evac_plan",
+    "type": "room",
+    "text": "白板上画着撤离路线，旁边写着：红卡优先。"
+  },
+  {
+    "id": "decon",
+    "type": "room",
+    "text": "消毒程序启动倒计时。",
+    "choices": [
+      {
+        "text": "用电池停掉它（2 电池）",
+        "cost": {
+          "battery": 2
+        }
+      },
+      {
+        "text": "硬冲过去",
+        "effect": {
+          "team_damage": 5
+        }
+      }
+    ]
+  },
+  {
+    "id": "living_researcher",
+    "type": "room",
+    "text": "隔离区里有个研究员还活着。",
+    "effect": {
+      "loot": {
+        "meds": 3
+      }
+    }
+  },
+  {
+    "id": "working_car",
+    "type": "room",
+    "text": "一辆车的钥匙还插着，油表还有一半。"
+  }
+]

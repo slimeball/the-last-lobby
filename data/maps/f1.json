@@ -1,0 +1,177 @@
+{
+  "id": "f1",
+  "name": "一楼",
+  "grid": [
+    4,
+    3
+  ],
+  "entry": "f1_lobby",
+  "rooms": [
+    {
+      "id": "f1_stairs",
+      "name": "楼梯间",
+      "pos": [
+        0,
+        0
+      ],
+      "lock": {
+        "item": "card_blue"
+      },
+      "exit_to": "f2_stairs"
+    },
+    {
+      "id": "f1_east_hall",
+      "name": "东翼走廊",
+      "pos": [
+        1,
+        0
+      ],
+      "enemies": [
+        "rats",
+        "rats"
+      ],
+      "event": "blood_trail"
+    },
+    {
+      "id": "f1_infirmary",
+      "name": "医务室",
+      "pos": [
+        2,
+        0
+      ],
+      "enemies": [
+        "wanderer",
+        "wanderer"
+      ],
+      "loot": {
+        "meds": 5,
+        "chem": 5
+      },
+      "lore": 2,
+      "fortify": true
+    },
+    {
+      "id": "f1_fire_room",
+      "name": "消防间",
+      "pos": [
+        3,
+        0
+      ],
+      "loot": {
+        "water": 8
+      },
+      "weapon": "axe"
+    },
+    {
+      "id": "f1_security",
+      "name": "保安室",
+      "pos": [
+        0,
+        1
+      ],
+      "enemies": [
+        "bloater"
+      ],
+      "boss": true,
+      "loot": {
+        "card_blue": 1
+      },
+      "lore": 3
+    },
+    {
+      "id": "f1_hall_a",
+      "name": "走廊 A",
+      "pos": [
+        1,
+        1
+      ],
+      "enemies": [
+        "rats"
+      ],
+      "loot": {
+        "scrap": 10
+      }
+    },
+    {
+      "id": "f1_canteen",
+      "name": "食堂",
+      "pos": [
+        2,
+        1
+      ],
+      "enemies": [
+        "wanderer",
+        "wanderer",
+        "wanderer"
+      ],
+      "event": "freezer_sound"
+    },
+    {
+      "id": "f1_kitchen",
+      "name": "厨房",
+      "pos": [
+        3,
+        1
+      ],
+      "enemies": [
+        "crawler"
+      ],
+      "loot": {
+        "food": 10
+      },
+      "fortify": true
+    },
+    {
+      "id": "f1_lobby",
+      "name": "大厅",
+      "pos": [
+        0,
+        2
+      ],
+      "base": true
+    },
+    {
+      "id": "f1_reception",
+      "name": "接待处",
+      "pos": [
+        1,
+        2
+      ],
+      "enemies": [
+        "wanderer",
+        "wanderer"
+      ],
+      "armor": "labcoat",
+      "lore": 1
+    },
+    {
+      "id": "f1_dorm",
+      "name": "宿舍区",
+      "pos": [
+        2,
+        2
+      ],
+      "enemies": [
+        "crawler",
+        "crawler"
+      ],
+      "fortify": true,
+      "event": "hidden_survivor"
+    },
+    {
+      "id": "f1_storage",
+      "name": "储藏室",
+      "pos": [
+        3,
+        2
+      ],
+      "safe_room": true,
+      "loot": {
+        "scrap": 15,
+        "parts": 5,
+        "food": 10
+      },
+      "fortify": true
+    }
+  ]
+}

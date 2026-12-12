@@ -1,0 +1,1 @@
+button_*, panel*, input.png are 32x32 chamfered-corner 9-slice textures; use patch margins of 6px (bar_*: 4px). Palette: bg #0c1416, panel #101b1d, border #3f7f78, accent/text #a8f0e0, danger #b02a2a, ok #6fd38a.

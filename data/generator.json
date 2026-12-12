@@ -1,0 +1,55 @@
+{
+  "states": [
+    "熄灭",
+    "微弱",
+    "稳定",
+    "明亮",
+    "轰鸣"
+  ],
+  "decay_seconds": 60,
+  "refuel": {
+    "cost": {
+      "scrap": 1
+    },
+    "cooldown": 5,
+    "raise": 1
+  },
+  "mechanic_auto": {
+    "keep_state": 3,
+    "cost_per_60s": {
+      "scrap": 1
+    }
+  },
+  "levels": [
+    {
+      "level": 1,
+      "cost": {
+        "scrap": 5
+      }
+    },
+    {
+      "level": 2,
+      "cost": {
+        "scrap": 40,
+        "parts": 15
+      },
+      "requires": {
+        "fortified": "f1_storage"
+      }
+    },
+    {
+      "level": 3,
+      "cost": {
+        "parts": 20,
+        "battery": 5
+      },
+      "requires": {
+        "room": "b1_generator",
+        "cleared": true
+      },
+      "unlocks": [
+        "radio"
+      ]
+    }
+  ]
+}

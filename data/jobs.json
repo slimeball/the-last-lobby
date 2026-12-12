@@ -1,0 +1,103 @@
+[
+  {
+    "id": "scavenger",
+    "name": "拾荒者",
+    "default": true,
+    "produce": {
+      "scrap": 1
+    }
+  },
+  {
+    "id": "cook",
+    "name": "厨师",
+    "requires": "stove",
+    "produce": {
+      "food": 2
+    },
+    "multiplier_from": {
+      "f1_kitchen": 1.5
+    }
+  },
+  {
+    "id": "purifier",
+    "name": "净水员",
+    "requires": "purifier",
+    "produce": {
+      "water": 2
+    }
+  },
+  {
+    "id": "mechanic",
+    "name": "技工",
+    "requires": "workbench",
+    "modes": [
+      {
+        "id": "parts",
+        "produce": {
+          "parts": 0.5
+        },
+        "consume": {
+          "scrap": 2
+        }
+      },
+      {
+        "id": "ammo",
+        "requires_fortified": "b1_armory",
+        "produce": {
+          "ammo": 1
+        },
+        "consume": {
+          "parts": 1,
+          "chem": 0.5
+        }
+      }
+    ]
+  },
+  {
+    "id": "medic",
+    "name": "医护",
+    "requires": "clinic",
+    "produce": {
+      "meds": 0.2
+    },
+    "consume": {
+      "chem": 0.5
+    },
+    "multiplier_from": {
+      "f1_infirmary": 1.5
+    }
+  },
+  {
+    "id": "guard",
+    "name": "守卫",
+    "requires": "weapon_rack",
+    "consume": {
+      "food": 0.5
+    },
+    "effect": {
+      "raid_loss_reduction": 0.1
+    }
+  },
+  {
+    "id": "gardener",
+    "name": "园丁",
+    "requires_fortified": "f2_greenhouse",
+    "produce": {
+      "food": 3
+    },
+    "consume": {
+      "water": 1
+    }
+  },
+  {
+    "id": "researcher",
+    "name": "研究员",
+    "requires_fortified": "f2_lab_a",
+    "produce": {
+      "chem": 0.5
+    },
+    "consume": {
+      "scrap": 1
+    }
+  }
+]

@@ -1,0 +1,22 @@
+[
+  {
+    "id": "clothes",
+    "name": "便服",
+    "max_hp": 10
+  },
+  {
+    "id": "labcoat",
+    "name": "实验服",
+    "max_hp": 15
+  },
+  {
+    "id": "riot_vest",
+    "name": "防暴背心",
+    "max_hp": 25
+  },
+  {
+    "id": "hazmat",
+    "name": "生化防护服",
+    "max_hp": 40
+  }
+]
