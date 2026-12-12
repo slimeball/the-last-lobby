@@ -24,6 +24,11 @@ var btn_search
 var btn_start_gen: Button
 var btn_refuel
 var btn_gen_up: Button
+var btn_radio: Button
+var ending_panel: PanelContainer
+var lore_box: VBoxContainer
+var _lore_key := -1
+var _map_floor := "f1"     # 在基地时地图显示的楼层
 var build_header: Label
 var build_buttons: Dictionary = {}
 var craft_header: Label
@@ -188,6 +193,33 @@ func _build_layout() -> void:
 	credits_panel.visible = false
 	outer.add_child(credits_panel)
 
+	ending_panel = PanelContainer.new()
+	var en_box := VBoxContainer.new()
+	ending_panel.add_child(en_box)
+	var ending: Dictionary = DataDB.table("lore", {}).get("ending", {}) if DataDB.table("lore", {}) is Dictionary else {}
+	en_box.add_child(_label("—— 本期结局 ——", C_ACCENT))
+	en_box.add_child(_label(str(ending.get("text", "")), C_TEXT, FS, true))
+	en_box.add_child(_label(str(ending.get("teaser", "")), C_WARN, FS, true))
+	var outside := Button.new()
+	outside.text = "外部探索（下一章开放）"
+	outside.disabled = true   # 仅预告，未实现
+	en_box.add_child(outside)
+	en_box.add_child(_label("制作名单 / 素材署名（CC-BY 等，详见 assets/CREDITS.md）", C_ACCENT))
+	var en_cr := AssetDB.credits_text()
+	en_box.add_child(_label(en_cr if en_cr != "" else "（缺少 assets/CREDITS.md）", C_DIM, FS, true))
+	var en_row := HBoxContainer.new()
+	en_box.add_child(en_row)
+	var b_cont := Button.new()
+	b_cont.text = "继续（留在研究所）"
+	b_cont.pressed.connect(func(): GameState.flags["ending_dismissed"] = true; ending_panel.visible = false; AssetDB.play_music("lobby"))
+	en_row.add_child(b_cont)
+	var b_new := Button.new()
+	b_new.text = "新游戏"
+	b_new.pressed.connect(_reset)
+	en_row.add_child(b_new)
+	ending_panel.visible = false
+	outer.add_child(ending_panel)
+
 	var cols := HBoxContainer.new()
 	cols.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	cols.add_theme_constant_override("separation", 6)
@@ -200,7 +232,7 @@ func _build_layout() -> void:
 	cols.add_child(left)
 	var tabs := HBoxContainer.new()
 	left.add_child(tabs)
-	for t in [["lobby", "大厅"], ["survivors", "幸存者"], ["explore", "探险"]]:
+	for t in [["lobby", "大厅"], ["survivors", "幸存者"], ["explore", "探险"], ["lore", "档案"]]:
 		var b := Button.new()
 		b.text = t[1]
 		b.toggle_mode = true
@@ -219,6 +251,7 @@ func _build_layout() -> void:
 	_build_lobby(tab_panels["lobby"])
 	_build_survivors(tab_panels["survivors"])
 	_build_explore(tab_panels["explore"])
+	lore_box = tab_panels["lore"]
 
 	# 中：物资
 	var mid := PanelContainer.new()
@@ -267,6 +300,8 @@ func _build_lobby(p: VBoxContainer) -> void:
 	p.add_child(btn_refuel)
 	btn_gen_up = _button("升级发电机", func(): GameState.upgrade_generator())
 	p.add_child(btn_gen_up)
+	btn_radio = _button("修理无线电（无线电零件）", func(): GameState.fix_radio())
+	p.add_child(btn_radio)
 	build_header = _label("建造", C_DIM)
 	p.add_child(build_header)
 	var grid := GridContainer.new()
@@ -348,7 +383,7 @@ func _ex_structure_key() -> String:
 	return JSON.stringify([ex.get("active"), ex.get("room"), Expedition.in_combat(), c.get("enemies", []).size(),
 		ex.get("pending_event"), Expedition.pile().keys(), ex.get("team", []).size(), ex["hero"]["owned_weapons"],
 		ex["hero"]["weapons"], ex["hero"]["owned_armors"], GameState.lore_fragments.size(), GameState.stages.has("P3"),
-		ex.get("fortified", []), GameState.population])
+		ex.get("fortified", []), GameState.population, ex.get("floor"), Expedition.deepest_reachable_floor(), _map_floor])
 
 
 func _upd(node: Control, f: Callable) -> void:
@@ -392,11 +427,19 @@ func _rebuild_explore() -> void:
 		_build_room(p)
 	p.add_child(_build_map_grid())
 	if not GameState.lore_fragments.is_empty():
-		p.add_child(_label("剧情碎片 %d / 15" % GameState.lore_fragments.size(), C_DIM))
-		var sorted: Array = GameState.lore_fragments.duplicate()
-		sorted.sort()
-		for n in sorted:
-			p.add_child(_label("#%d %s" % [n, DataDB.lore_fragment(int(n))], C_DIM, FS, true))
+		p.add_child(_label("剧情碎片 %d / %d（全文见“档案”页）" % [GameState.lore_fragments.size(), DataDB.lore_count()], C_DIM))
+
+
+func _rebuild_lore() -> void:
+	for c in lore_box.get_children():
+		c.queue_free()
+	var total := DataDB.lore_count()
+	lore_box.add_child(_label("剧情碎片 %d / %d" % [GameState.lore_fragments.size(), total], C_ACCENT))
+	for n in range(1, total + 1):
+		if GameState.lore_fragments.has(n):
+			lore_box.add_child(_label("#%d %s" % [n, DataDB.lore_fragment(n)], C_TEXT, FS, true))
+		else:
+			lore_box.add_child(_label("#%d ？？？" % n, C_DIM))
 
 
 func _team_status() -> String:
@@ -449,10 +492,20 @@ func _build_prepare(p: VBoxContainer) -> void:
 	var heal := _small_btn("用药（1 药品，回 %s HP）" % GameState._fmt(float(Expedition.team_cfg().get("meds_heal", 10))), func(): Expedition.use_meds())
 	_upd(heal, func(b): b.disabled = GameState.res("meds") < 1 or float(GameState.expedition["hero"]["hp"]) >= Expedition.hero_max_hp())
 	p.add_child(heal)
+	var frow := HBoxContainer.new()
+	var fl_l := _label("")
+	fl_l.custom_minimum_size = Vector2(170, 0)
+	_upd(fl_l, func(l): l.text = "目标楼层：%s" % str(DataDB.map(Expedition.plan_floor()).get("name", "")))
+	frow.add_child(fl_l)
+	for fl in Expedition.STAGE_FLOORS:
+		if Expedition.floor_reachable(fl):
+			var fid: String = fl
+			frow.add_child(_small_btn(str(DataDB.map(fid).get("name", fid)), func(): Expedition.set_plan_floor(fid)))
+	p.add_child(frow)
 	var mrow := HBoxContainer.new()
 	var ml := _label("")
 	ml.custom_minimum_size = Vector2(170, 0)
-	_upd(ml, func(l): l.text = "队员 %d（最多 %d，基地可用 %d）" % [int(Expedition.plan()["members"]), Expedition.max_members("f1"), Expedition.available_members()])
+	_upd(ml, func(l): l.text = "队员 %d（最多 %d，基地可用 %d）" % [int(Expedition.plan()["members"]), Expedition.max_members(Expedition.plan_floor()), Expedition.available_members()])
 	mrow.add_child(ml)
 	mrow.add_child(_small_btn(" - ", func(): Expedition.set_plan_members(int(Expedition.plan()["members"]) - 1)))
 	mrow.add_child(_small_btn(" + ", func(): Expedition.set_plan_members(int(Expedition.plan()["members"]) + 1)))
@@ -545,13 +598,22 @@ func _build_room(p: VBoxContainer) -> void:
 
 
 func _build_map_grid() -> Control:
-	var f := str(GameState.expedition.get("floor", ""))
-	if f == "":
+	var f := str(GameState.expedition.get("floor", "")) if Expedition.active() else _map_floor
+	if f == "" or not Expedition.floor_reachable(f):
 		f = "f1"
 	var mp := DataDB.map(f)
 	var size: Array = mp.get("grid", [4, 3])
 	var box := VBoxContainer.new()
-	box.add_child(_label(str(mp.get("name", f)), C_DIM))
+	var frow := HBoxContainer.new()
+	box.add_child(frow)
+	frow.add_child(_label(str(mp.get("name", f)), C_ACCENT if Expedition.active() else C_DIM))
+	if not Expedition.active():
+		for fl in Expedition.STAGE_FLOORS:
+			if Expedition.floor_reachable(fl):
+				var fid: String = fl
+				var fb := _small_btn(str(DataDB.map(fid).get("name", fid)), func(): _map_floor = fid; _ex_key = "")
+				fb.disabled = fid == f
+				frow.add_child(fb)
 	var g := GridContainer.new()
 	g.columns = int(size[0])
 	box.add_child(g)
@@ -631,11 +693,12 @@ func _build_combat(p: VBoxContainer) -> void:
 
 func _refresh() -> void:
 	var gs := GameState
-	var stage_names := {"P0": "惊魂", "P1": "灯火", "P2": "据点", "P3": "出击", "P4": "上楼", "P5": "深入", "P6": "预告"}
+	var stage_names := {"P0": "惊魂", "P1": "灯火", "P2": "据点", "P3": "出击", "P4": "上楼", "P5": "深入", "P6": "结局"}
 	stage_label.text = "   阶段 %s %s" % [gs.stages[-1], stage_names.get(gs.stages[-1], "")]
 	tab_buttons["survivors"].visible = gs.stages.has("P1")
 	tab_buttons["explore"].visible = gs.stages.has("P3") or Expedition.in_combat()
 	tab_buttons["lobby"].visible = tab_buttons["survivors"].visible
+	tab_buttons["lore"].visible = not gs.lore_fragments.is_empty()
 	if not tab_buttons[current_tab].visible:
 		current_tab = "lobby"
 	for id in tab_panels:
@@ -662,6 +725,17 @@ func _refresh() -> void:
 	btn_gen_up.visible = lvl >= 1 and not nxt.is_empty() and gs.cond_met(nxt.get("requires", {}))
 	btn_gen_up.text = "升级发电机到 Lv%d（%s）" % [lvl + 1, gs.format_cost(nxt.get("cost", {}))]
 	btn_gen_up.disabled = not gs.can_upgrade_generator()
+	btn_radio.visible = bool(gs.flags.get("unlock_radio", false)) and not bool(gs.flags.get("radio_fixed", false))
+	btn_radio.disabled = not gs.can_fix_radio()
+	btn_radio.tooltip_text = "" if gs.has_item("radio_part") else "需要无线电零件（地下室焚化间）"
+	# 结局：P6 到达且还没点“继续”
+	var show_end := gs.stages.has("P6") and not bool(gs.flags.get("ending_dismissed", false))
+	if show_end and not ending_panel.visible:
+		AssetDB.play_music("ending")
+	ending_panel.visible = show_end
+	if lore_box != null and gs.lore_fragments.size() != _lore_key:
+		_lore_key = gs.lore_fragments.size()
+		_rebuild_lore()
 	var any_build := false
 	for id in build_buttons:
 		var b: Button = build_buttons[id]

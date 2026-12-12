@@ -183,6 +183,12 @@ func room_floor(room_id: String) -> String:
 	return str(_room_floor.get(room_id, ""))
 
 
+## 剧情碎片总数（lore.json fragments 的条数）
+func lore_count() -> int:
+	var lore = tables.get("lore", {})
+	return lore.get("fragments", []).size() if lore is Dictionary else 0
+
+
 func lore_fragment(id: int) -> String:
 	var lore = tables.get("lore", {})
 	if lore is Dictionary:
