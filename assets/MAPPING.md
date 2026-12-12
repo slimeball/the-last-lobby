@@ -94,6 +94,14 @@ Note: purifier exists both as a building (净水器) and a job (净水员); the 
 | item/radio_part | item | 无线电零件 | res://assets/icons/items/radio_part.png | also a resource id in resources.json (key_item) |
 | item/radio | item | 无线电 | res://assets/icons/items/radio.png | no table id; appears only as the "radio" string in generator.json levels[2].unlocks |
 
+## Crafting (合成: 背包 / 队员武装)
+
+| key | category | name_zh | path | note |
+|---|---|---|---|---|
+| craft/backpack | craft | 战术背包 | res://assets/icons/craft/backpack.png |  |
+| craft/team_lv2 | craft | 队员武装 Lv2 | res://assets/icons/craft/team_lv2.png |  |
+| craft/team_lv3 | craft | 队员武装 Lv3 | res://assets/icons/craft/team_lv3.png |  |
+
 ## Map room states (地图节点状态)
 
 | key | category | name_zh | path | note |
@@ -114,6 +122,7 @@ Note: purifier exists both as a building (净水器) and a job (净水员); the 
 | music/ending_hopeful | music | 结局 | res://assets/audio/music/ending_hopeful.ogg |  |
 | music/exploration | music | 探险 | res://assets/audio/music/exploration.ogg |  |
 | music/lobby_ambient | music | 大厅环境 | res://assets/audio/music/lobby_ambient.ogg |  |
+| music/boss_battle_alt | music | 首领战（备用） | res://assets/audio/music/alt/boss_battle_urgent_srg774.ogg | previous boss track (Urgent, SRG774), kept as alternate |
 
 ## SFX
 

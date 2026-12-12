@@ -1,9 +1,21 @@
 {
   "data": "official",
-  "peak_population": 8,
+  "max_stall_seconds": 9,
+  "p3_to_f1_boss_minutes": 0.24,
+  "peak_population": 11,
   "seed": 12345,
   "sim_seconds": 3600,
   "stages": {
+    "F1_boss": {
+      "minutes": 14.78,
+      "population": 5,
+      "seconds": 886.5
+    },
+    "F1_clear": {
+      "minutes": 19.07,
+      "population": 6,
+      "seconds": 1144
+    },
     "P1": {
       "minutes": 1.51,
       "population": 0,
@@ -19,5 +31,7 @@
       "population": 5,
       "seconds": 872
     }
-  }
+  },
+  "trips": 6,
+  "wipes": 0
 }

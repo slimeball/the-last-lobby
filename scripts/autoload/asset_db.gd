@@ -6,7 +6,7 @@ extends Node
 
 const MAPPING_PATH := "res://assets/mapping.json"
 ## 循环播放的音乐（文件没做 loop 裁剪；.import 里已开 loop，这里双保险）
-const LOOP_MUSIC := ["lobby_ambient", "exploration", "boss_battle"]
+const LOOP_MUSIC := ["lobby_ambient", "exploration", "boss_battle", "boss_battle_alt"]
 ## 代码里的语义名 → mapping 的 id
 const SFX_SEMANTIC := {"click": "ui_click", "build": "ui_click", "error": "ui_error", "generator_off": "generator_stop", "event": "radio_static"}
 const MUSIC_SEMANTIC := {"lobby": "lobby_ambient", "explore": "exploration", "boss": "boss_battle", "ending": "ending_hopeful"}

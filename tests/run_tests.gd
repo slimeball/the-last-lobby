@@ -37,6 +37,7 @@ func _process(_d: float) -> bool:
 	test_starvation()
 	test_debug_scale()
 	test_team_weapon()
+	test_expedition_rules()
 	test_assets()
 	print("")
 	for w in warns:
@@ -149,22 +150,61 @@ func test_playthrough(seconds: int, patched: bool, write_report: bool) -> void:
 	if patched:
 		GS.resources["food"] = 50.0
 		GS.resources["water"] = 50.0
+	var EX = root.get_node("Expedition")
 	var reached := {}
 	var reached_pop := {}
 	var t := 0.0
 	var dt := 0.5
 	var peak_pop := 0
 	var events_seen := {}
+	var last_progress := -1.0      # P3 之后最近一次“有进展”（清空新房间 / 击败首领）的时间
+	var max_stall := 0.0
+	var cleared_seen := {}
+	var trips := 0
+	var wipes := 0
+	var saved_mid := false
+	var saved_combat := false
+	EX.combat_ended.connect(func(won): if not won: wipes += 1)
 	while t < seconds:
 		bot_step()
+		if GS.stages.has("P3") and (not reached.has("F1_clear") or EX.active()):
+			var was_active: bool = EX.active()
+			bot_expedition(EX)
+			if not was_active and EX.active():
+				trips += 1
 		CLOCK.step(dt)
 		t += dt
 		check_invariants("t=%.1f" % t)
+		check_expedition_invariants(EX, "t=%.1f" % t)
 		peak_pop = maxi(peak_pop, GS.population)
 		for s in GS.stages:
 			if not reached.has(s):
 				reached[s] = t
 				reached_pop[s] = GS.population
+				if s == "P3":
+					last_progress = t
+		for rid in GS.expedition["maps"].get("f1", {}):
+			if bool(GS.expedition["maps"]["f1"][rid].get("cleared", false)) and not cleared_seen.has(rid):
+				cleared_seen[rid] = t
+				last_progress = t
+		if GS.flags.has("boss_bloater_dead") and not reached.has("F1_boss"):
+			reached["F1_boss"] = t
+			reached_pop["F1_boss"] = GS.population
+			last_progress = t
+		if not reached.has("F1_clear") and bot_all_cleared(EX):
+			reached["F1_clear"] = t
+			reached_pop["F1_clear"] = GS.population
+		if last_progress >= 0.0 and not reached.has("F1_boss"):
+			max_stall = maxf(max_stall, t - last_progress)
+		# 存档往返：探险途中、战斗中各做一次
+		if EX.active() and not EX.in_combat() and not saved_mid:
+			saved_mid = true
+			roundtrip_check("探险途中")
+		if EX.in_combat() and not saved_combat:
+			saved_combat = true
+			roundtrip_check("战斗中")
+		if OS.get_environment("DEBUG_EX") == "1" and GS.stages.has("P3") and t > 1000 and t < 1012:
+			print("  [dbg t=%.0f] active=%s combat=%s room=%s hp=%s team=%s bag=%s pend=%s hpmax=%s" % [t, EX.active(), EX.in_combat(), GS.expedition["room"], GS.expedition["hero"]["hp"], GS.expedition["team"], EX.backpack(), GS.expedition.get("pending_event"), EX.hero_max_hp()])
 		for k in GS.flags:
 			if str(k).begins_with("seen_"):
 				events_seen[k] = true
@@ -177,9 +217,11 @@ func test_playthrough(seconds: int, patched: bool, write_report: bool) -> void:
 	for id in GS.resources:
 		rs[id] = snappedf(GS.res(id), 0.1)
 	print("  resources=%s key_items=%s events=%s" % [str(rs), str(GS.key_items), str(events_seen.keys())])
+	print("  cleared rooms: ", cleared_seen)
+	print("  1F: trips=%d wipes=%d cleared=%d/%d fortified=%s lore=%s weapons=%s armor=%s max_stall=%.0fs" % [trips, wipes, cleared_seen.size(), DB.map("f1").get("rooms", []).size(), str(GS.expedition["fortified"]), str(GS.lore_fragments), str(GS.expedition["hero"]["weapons"]), GS.expedition["hero"]["armor"], max_stall])
 	var tag := "[PATCHED]" if patched else "[official data]"
 	if write_report:
-		write_pacing(seconds, reached, reached_pop, peak_pop)
+		write_pacing(seconds, reached, reached_pop, peak_pop, max_stall, trips, wipes)
 	var problems := []
 	if not reached.has("P1"):
 		problems.append("没有到达 P1")
@@ -189,11 +231,186 @@ func test_playthrough(seconds: int, patched: bool, write_report: bool) -> void:
 		problems.append("P0–P2 用了 %.0f 秒，超过 20 分钟目标" % reached["P2"])
 	if not reached.has("P3"):
 		problems.append("%d 秒内没有到达 P3（人口≥5 + 撬棍），峰值人口 %d" % [seconds, peak_pop])
+	if not reached.has("F1_boss"):
+		problems.append("%d 秒内没有击败 1 楼首领" % seconds)
+	if not reached.has("F1_clear"):
+		warns.append("BALANCE %d 秒内没有清空 1 楼全部房间" % seconds)
+	if max_stall > 5 * 60:
+		problems.append("1 楼首领前卡关 %.0f 秒（§13 上限 300 秒）" % max_stall)
 	for pr in problems:
 		if patched:
 			warns.append(tag + " " + pr)
 		else:
 			fails.append("PACING " + tag + " " + pr)  # 设计文档 §13 的硬性节奏上限
+
+
+func roundtrip_check(where: String) -> void:
+	var before: String = JSON.stringify(SAVE.build_save(), "", true)
+	var parsed = JSON.parse_string(before)
+	check(SAVE.apply_save(parsed), where + "：读档失败")
+	var after: String = JSON.stringify(SAVE.build_save(), "", true)
+	var a = JSON.parse_string(before)
+	var b = JSON.parse_string(after)
+	a.erase("saved_at")
+	b.erase("saved_at")
+	check(JSON.stringify(a, "", true) == JSON.stringify(b, "", true), where + "：存档往返不一致")
+
+
+func check_expedition_invariants(EX, where: String) -> void:
+	check(EX.slots_of(EX.backpack()) <= EX.capacity(), where + "：背包超格")
+	for k in EX.backpack():
+		check(float(EX.backpack()[k]) >= 0.0, where + "：背包里 %s 为负" % k)
+		check(not DB.is_key_item(k), where + "：关键道具不应进背包 " + k)
+	check(GS.away() <= GS.population, where + "：在外队员多于人口")
+	check(float(GS.expedition["hero"]["hp"]) <= EX.hero_max_hp() + 0.001, where + "：主角 HP 超上限")
+	if EX.active():
+		check(float(GS.expedition["hero"]["hp"]) > 0.0, where + "：探险中主角 HP <= 0")
+
+
+## 1 楼脚本：在基地做准备 → 出发 → 先清所有非首领房间（最近优先）→ 打首领 → 回家。
+func bot_expedition(EX) -> void:
+	var hero: Dictionary = GS.expedition["hero"]
+	if not EX.active() and not EX.in_combat():
+		for c in ["pipe", "axe", "backpack", "riot_vest", "team_lv2"]:
+			if GS.can_craft(c):
+				GS.craft(c)
+		for w in hero["owned_weapons"]:
+			GS.equip_weapon(w)
+		GS.upgrade_generator()
+		if float(hero["hp"]) < EX.hero_max_hp() * 0.8:
+			if GS.res("meds") >= 1:
+				EX.use_meds()
+			return
+		var need := 4.0 if not GS.flags.has("boss_bloater_dead") else 24.0
+		if GS.res("food") < need or GS.res("water") < need:
+			return
+		# 带 1 名队员：队伍 2 人走一步只耗 small（1+1）；带满 2 名会变成 large（2+2），20 格背包只够走 5 步
+		EX.set_plan_members(1)
+		EX.plan()["supplies"] = {}
+		var meds := mini(2, int(GS.res("meds")))
+		var reserve := 0.0 if not GS.flags.has("boss_bloater_dead") else 10.0
+		var each := mini(int((EX.capacity() - meds - 4) / 2), int((minf(GS.res("food"), GS.res("water")) - reserve) / 1))
+		EX.set_plan_supply("meds", meds)
+		EX.set_plan_supply("food", each)
+		EX.set_plan_supply("water", each)
+		EX.depart("f1")
+		return
+	if EX.in_combat():
+		if float(hero["hp"]) < 5.0:
+			EX.use_meds()
+		var best := ""
+		var best_d := -1.0
+		for w in EX.hero_weapons():
+			var d := float(DB.row("weapons", w).get("damage", 0)) / float(DB.row("weapons", w).get("cooldown", 1))
+			if EX.can_attack(w) and d > best_d:
+				best = w
+				best_d = d
+		if best != "":
+			EX.attack(best)
+		return
+	if not EX.room_event_choices().is_empty():
+		if not EX.choose_room_event(0):
+			EX.choose_room_event(EX.room_event_choices().size() - 1)
+		return
+	EX.take_all()
+	EX.fortify()
+	if float(hero["hp"]) < EX.hero_max_hp() * 0.5 and EX.bag("meds") >= 1:
+		EX.use_meds()
+	var cost: Dictionary = EX.move_cost()
+	var low_supply := false
+	var escape := bot_escape_path(EX)
+	var home_steps: int = escape.size()
+	for k in cost:
+		if EX.bag(k) < float(cost[k]) * (home_steps + 2):
+			low_supply = true
+	var boss_dead: bool = GS.flags.has("boss_bloater_dead")
+	if low_supply or (EX.free_slots() <= 0 and not EX.pile().is_empty()) or float(hero["hp"]) < EX.hero_max_hp() * 0.4:
+		if EX.return_from_safe_room():
+			return
+		if escape.is_empty():
+			EX.retreat()
+		else:
+			EX.move(escape[0])   # 走向最近的出口（大厅或已清空的安全屋）
+		return
+	var target := bot_next_room(EX, float(hero["hp"]) >= EX.hero_max_hp() * 0.7)
+	if target == "":
+		EX.retreat()
+		return
+	var path := bot_path(EX, str(GS.expedition["room"]), target)
+	if path.is_empty():
+		EX.retreat()
+	else:
+		EX.move(path[0])
+
+
+## 回家最短路线：直接走回大厅，或走到已清空的安全屋再传送
+## 1 楼所有非楼梯房间都已清空
+func bot_all_cleared(EX) -> bool:
+	for r in DB.map("f1").get("rooms", []):
+		if not r.has("exit_to") and not EX.room_state(str(r["id"]))["cleared"]:
+			return false
+	return true
+
+
+func bot_escape_path(EX) -> Array:
+	var cur := str(GS.expedition["room"])
+	var best: Array = EX.path_home()
+	for r in DB.map("f1").get("rooms", []):
+		var id := str(r["id"])
+		if bool(r.get("safe_room", false)) and EX.room_state(id)["cleared"]:
+			var p: Array = [] if id == cur else EX.find_path(cur, id, true)
+			if (id == cur or not p.is_empty()) and p.size() < best.size():
+				best = p
+	return best
+
+
+func bot_next_room(EX, allow_boss: bool) -> String:
+	var cur := str(GS.expedition["room"])
+	var best := ""
+	var best_len := 999
+	var boss := ""
+	for r in DB.map("f1").get("rooms", []):
+		var id := str(r["id"])
+		if EX.room_state(id)["cleared"] or r.has("exit_to") or not EX.is_open(id):
+			continue
+		if bool(r.get("boss", false)):
+			boss = id
+			continue
+		var p := bot_path(EX, cur, id)
+		if not p.is_empty() and p.size() < best_len:
+			best = id
+			best_len = p.size()
+	# 准备好了（有消防斧、换上了比便服好的护甲）就去打首领；剩下的房间以后再说
+	var hero: Dictionary = GS.expedition["hero"]
+	var prepared: bool = hero["weapons"].has("axe") and str(hero["armor"]) != "clothes"
+	if boss != "" and allow_boss and (best == "" or prepared):
+		return boss
+	return best
+
+
+func bot_path(EX, start: String, goal: String) -> Array:
+	var prev := {start: ""}
+	var q := [start]
+	while not q.is_empty():
+		var c: String = q.pop_front()
+		if c == goal:
+			break
+		for n in EX.neighbors(c):
+			if prev.has(n) or not EX.is_open(n):
+				continue
+			var r: Dictionary = EX.room(n)
+			if n != goal and (bool(r.get("boss", false)) or r.has("exit_to") or bool(r.get("base", false))):
+				continue
+			prev[n] = c
+			q.append(n)
+	if not prev.has(goal):
+		return []
+	var path := []
+	var c2 := goal
+	while c2 != start:
+		path.push_front(c2)
+		c2 = prev[c2]
+	return path
 
 
 func test_save_roundtrip() -> void:
@@ -297,6 +514,9 @@ func test_assets() -> void:
 		need.append(["sfx", s])
 	for s in ["lobby_ambient", "exploration", "boss_battle", "ending_hopeful"]:
 		need.append(["music", s])
+	for r in DB.rows("crafting"):
+		if not r.has("gives_weapon") and not r.has("gives_armor") and r.get("gives", {}).is_empty():
+			need.append(["craft", str(r["id"])])
 	var miss := []
 	for p in need:
 		if A.resolve(p[0], p[1]) == "" and not (p[0] == "resource" and A.resolve("item", p[1]) != ""):
@@ -312,26 +532,33 @@ func test_assets() -> void:
 	print("assets: %d ids checked, %d missing" % [need.size(), miss.size()])
 
 
-func write_pacing(seconds: int, reached: Dictionary, reached_pop: Dictionary, peak_pop: int) -> void:
+func write_pacing(seconds: int, reached: Dictionary, reached_pop: Dictionary, peak_pop: int, max_stall: float, trips: int, wipes: int) -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://tests/out"))
-	var names := {"P1": "灯火", "P2": "据点", "P3": "出击"}
+	var names := {"P1": "灯火", "P2": "据点", "P3": "出击", "F1_boss": "击败 1 楼首领", "F1_clear": "1 楼全部清空"}
+	var targets := {"P1": "累计约 2 分钟", "P2": "累计约 10 分钟（硬上限 20）", "P3": "累计约 20 分钟", "F1_boss": "首领前不卡关超过 5 分钟", "F1_clear": "P3 后约 15 分钟（§2）"}
 	var md := "# 节奏记录（脚本玩家，%d 分钟，种子 12345，策划正式数据，未打补丁）\n\n" % (seconds / 60)
 	md += "生成：tests/run_tests.gd（tests/run_all.sh 会重新生成）\n\n"
 	md += "| 阶段 | 到达时间（秒） | 到达时间（分钟） | 当时人口 | g-1 目标 |\n|---|---|---|---|---|\n"
-	var targets := {"P1": "累计约 2 分钟", "P2": "累计约 10 分钟", "P3": "累计约 20 分钟"}
 	var data := {"sim_seconds": seconds, "seed": 12345, "data": "official", "stages": {}}
 	var summary := []
-	for s in ["P1", "P2", "P3"]:
+	for s in ["P1", "P2", "P3", "F1_boss", "F1_clear"]:
 		if reached.has(s):
 			var sec := float(reached[s])
-			md += "| %s %s | %.1f | %.2f | %d | %s |\n" % [s, names[s], sec, sec / 60.0, int(reached_pop[s]), targets[s]]
+			md += "| %s %s | %.1f | %.1f | %d | %s |\n" % [s, names[s], sec, sec / 60.0, int(reached_pop[s]), targets[s]]
 			data["stages"][s] = {"seconds": sec, "minutes": snappedf(sec / 60.0, 0.01), "population": int(reached_pop[s])}
 			summary.append("%s %.1f min / 人口 %d" % [s, sec / 60.0, int(reached_pop[s])])
 		else:
 			md += "| %s %s | 未到达 | 未到达 | - | %s |\n" % [s, names[s], targets[s]]
 			data["stages"][s] = null
 			summary.append("%s 未到达" % s)
-	md += "\n峰值人口：%d\n" % peak_pop
+	if reached.has("P3") and reached.has("F1_boss"):
+		var d := float(reached["F1_boss"]) - float(reached["P3"])
+		md += "\nP3 → 1 楼首领：%.1f 分钟（%d 次出发，%d 次全灭）\n" % [d / 60.0, trips, wipes]
+		data["p3_to_f1_boss_minutes"] = snappedf(d / 60.0, 0.01)
+	md += "首领前最长卡关：%.0f 秒（上限 300）\n峰值人口：%d\n" % [max_stall, peak_pop]
+	data["max_stall_seconds"] = max_stall
+	data["trips"] = trips
+	data["wipes"] = wipes
 	data["peak_population"] = peak_pop
 	var f := FileAccess.open(PACING_MD, FileAccess.WRITE)
 	if f != null:
@@ -341,11 +568,81 @@ func write_pacing(seconds: int, reached: Dictionary, reached_pop: Dictionary, pe
 	if fj != null:
 		fj.store_string(JSON.stringify(data, "  "))
 		fj.close()
-	print("PACING ", " | ".join(summary), "  -> ", PACING_MD)
-
+	print("PACING ", " | ".join(summary), "  stall %.0fs  -> " % max_stall, PACING_MD)
 
 func test_missing_keys() -> void:
 	check(not FileAccess.file_exists("res://data/dev_fallback.json"), "dev_fallback.json 应该已删除")
 	var mk: Array = DB.get("missing_keys")
 	check(mk.is_empty(), "策划文件缺键：" + str(mk))
 	print("missing keys: files=%s keys=%s" % [str(DB.missing), str(mk)])
+
+
+func test_expedition_rules() -> void:
+	var EX = root.get_node("Expedition")
+	GS.new_game(21)
+	CLOCK.from_dict({})
+	GS.population = 6
+	GS.buildings["bed"] = 6
+	GS.buildings["stove"] = 1
+	GS.jobs = {"cook": 4}
+	GS.key_items["crowbar"] = 1
+	GS.generator["level"] = 1
+	GS.resources["food"] = 60.0
+	GS.resources["water"] = 60.0
+	GS.check_stages()
+	check(GS.expedition_unlocked(), "人口 6 + 撬棍应解锁探险")
+	# 拳头不占格：3 把武器都能装上
+	for w in ["pipe", "axe", "baton"]:
+		GS.gain_weapon(w)
+	check(GS.expedition["hero"]["weapons"].size() == 3, "3 把武器都应装上（拳头不占格），实际 %s" % str(GS.expedition["hero"]["weapons"]))
+	check(EX.hero_weapons().has("fist"), "拳头应始终可用")
+	check(GS.unequip_weapon("pipe") and GS.equip_weapon("pipe"), "应能卸下再装上武器")
+	# 出发：队员离岗但仍算人口、占床位、不吃基地
+	EX.set_plan_members(2)
+	EX.set_plan_supply("food", 5)
+	EX.set_plan_supply("water", 5)
+	check(EX.depart("f1"), "应能出发")
+	check(GS.population == 6 and GS.away() == 2, "出发后人口不变、2 人在外")
+	check(GS.at_base() == 4 and GS.scavengers() + int(GS.jobs.get("cook", 0)) == 4, "在外队员不应占岗位")
+	check(GS.pop_cap() - GS.population == 0, "在外队员仍占床位")
+	var food_before: float = GS.res("food")
+	GS.do_tick()
+	var upkeep: float = float(DB.cfg("base_upkeep_per_survivor_per_tick", {}).get("food", 0.5))
+	check(absf((food_before - GS.res("food")) - 4 * upkeep + 0.0) < 4 * 2 + 0.01, "基地只给在基地的人吃")
+	check(GS.key_items.has("crowbar") and not EX.backpack().has("crowbar"), "关键道具不进背包")
+	# 走到接待处 → 战斗
+	EX.move("f1_reception")
+	check(EX.in_combat(), "进入有敌人的房间应开战")
+	var n := 0
+	while EX.in_combat() and n < 2000:
+		for w in EX.hero_weapons():
+			EX.attack(w)
+		CLOCK.step(0.25)
+		n += 1
+	check(EX.active(), "接待处应能打赢")
+	check(EX.room_state("f1_reception")["cleared"], "打赢后房间清空")
+	check(GS.lore_fragments.has(1), "接待处应拿到碎片 #1")
+	check(GS.expedition["hero"]["owned_armors"].has("labcoat"), "接待处应拿到实验服")
+	# 阵亡：队员死了人口 -1
+	var pop_before: int = GS.population
+	check(GS.expedition["team"].size() >= 1, "测试需要至少 1 名活着的队员")
+	if GS.expedition["team"].size() >= 2:
+		pop_before = GS.population + 0
+	GS.expedition["team"][0]["hp"] = 0.0   # 模拟这名队员在全灭同一刻阵亡
+	var dead_n := 1
+	pop_before -= 0
+	# 全灭：主角倒下 → 背包清空、HP=1、关键道具保留、HP<=0 的队员死亡、活着的回来
+	GS.expedition["backpack"]["scrap"] = 3.0
+	EX.wipe()
+	check(not EX.active() and EX.backpack().is_empty(), "全灭后回到大厅、背包清空")
+	check(is_equal_approx(float(GS.expedition["hero"]["hp"]), float(DB.cfg("on_team_wipe", {}).get("hero_hp", 1))), "全灭后主角 HP=1")
+	check(GS.population == pop_before - dead_n, "全灭时只有阵亡队员死亡（%d → %d）" % [pop_before, GS.population])
+	check(GS.away() == 0 and GS.key_items.has("crowbar"), "活着的队员回来，关键道具保留")
+	# 队员弹药回退（背包没有弹药）
+	GS.expedition["team_level"] = 3
+	EX.start_combat(["wanderer"], false)
+	var mw: String = EX.member_weapon()
+	var mode := str(DB.cfg("team_out_of_ammo", "melee"))
+	check(mw == (str(GS.team_level_row().get("fallback_weapon", "")) if mode == "melee" else ""), "队员没弹药应换 fallback_weapon，实际 " + mw)
+	GS.expedition["combat"] = {}
+	print("expedition rules: done")

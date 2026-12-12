@@ -397,5 +397,22 @@
  "font/main": {
   "name_zh": "标题+正文像素字体 (Fusion Pixel 12px, 简体)",
   "path": "res://assets/fonts/fusion-pixel-12px-proportional-zh_hans.ttf"
+ },
+ "craft/backpack": {
+  "name_zh": "战术背包",
+  "path": "res://assets/icons/craft/backpack.png"
+ },
+ "craft/team_lv2": {
+  "name_zh": "队员武装 Lv2",
+  "path": "res://assets/icons/craft/team_lv2.png"
+ },
+ "craft/team_lv3": {
+  "name_zh": "队员武装 Lv3",
+  "path": "res://assets/icons/craft/team_lv3.png"
+ },
+ "music/boss_battle_alt": {
+  "name_zh": "首领战（备用）",
+  "path": "res://assets/audio/music/alt/boss_battle_urgent_srg774.ogg",
+  "note": "previous boss track (Urgent, SRG774, CC0), kept as alternate"
  }
 }

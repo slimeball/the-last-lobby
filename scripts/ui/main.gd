@@ -23,6 +23,7 @@ var gen_label: Label
 var btn_search
 var btn_start_gen: Button
 var btn_refuel
+var btn_gen_up: Button
 var build_header: Label
 var build_buttons: Dictionary = {}
 var craft_header: Label
@@ -264,6 +265,8 @@ func _build_lobby(p: VBoxContainer) -> void:
 	p.add_child(btn_start_gen)
 	btn_refuel = _button("补充燃料", func(): GameState.action_refuel())
 	p.add_child(btn_refuel)
+	btn_gen_up = _button("升级发电机", func(): GameState.upgrade_generator())
+	p.add_child(btn_gen_up)
 	build_header = _label("建造", C_DIM)
 	p.add_child(build_header)
 	var grid := GridContainer.new()
@@ -328,37 +331,275 @@ func _build_survivors(p: VBoxContainer) -> void:
 
 
 func _build_explore(p: VBoxContainer) -> void:
-	p.add_child(_label("一楼的封条已经可以撕开了。探险与战斗将在第 2 阶段开放。", C_DIM, FS, true))
-	var m := DataDB.map("f1")
-	var grid_size: Array = m.get("grid", [4, 3])
+	explore_root = p
+	Expedition.combat_started.connect(func(): current_tab = "explore")
+
+
+# ---------------- 探险页（结构变化时重建，其余每 0.1 秒用 updaters 刷新） ----------------
+
+var explore_root: VBoxContainer
+var _ex_key := ""
+var _ex_updaters: Array = []
+
+
+func _ex_structure_key() -> String:
+	var ex: Dictionary = GameState.expedition
+	var c: Dictionary = ex.get("combat", {})
+	return JSON.stringify([ex.get("active"), ex.get("room"), Expedition.in_combat(), c.get("enemies", []).size(),
+		ex.get("pending_event"), Expedition.pile().keys(), ex.get("team", []).size(), ex["hero"]["owned_weapons"],
+		ex["hero"]["weapons"], ex["hero"]["owned_armors"], GameState.lore_fragments.size(), GameState.stages.has("P3"),
+		ex.get("fortified", []), GameState.population])
+
+
+func _upd(node: Control, f: Callable) -> void:
+	_ex_updaters.append([node, f])
+
+
+func _refresh_explore() -> void:
+	if explore_root == null:
+		return
+	var key := _ex_structure_key()
+	if key != _ex_key:
+		_ex_key = key
+		_rebuild_explore()
+	for u in _ex_updaters:
+		if is_instance_valid(u[0]):
+			u[1].call(u[0])
+
+
+func _small_btn(text: String, cb: Callable) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.pressed.connect(cb)
+	return b
+
+
+func _rebuild_explore() -> void:
+	for c in explore_root.get_children():
+		c.queue_free()
+	_ex_updaters = []
+	var p := explore_root
+	var ex: Dictionary = GameState.expedition
+	if Expedition.in_combat():
+		_build_combat(p)
+		return
+	var hp_l := _label("", C_ACCENT)
+	_upd(hp_l, func(l): l.text = _team_status())
+	p.add_child(hp_l)
+	if not Expedition.active():
+		_build_prepare(p)
+	else:
+		_build_room(p)
+	p.add_child(_build_map_grid())
+	if not GameState.lore_fragments.is_empty():
+		p.add_child(_label("剧情碎片 %d / 15" % GameState.lore_fragments.size(), C_DIM))
+		var sorted: Array = GameState.lore_fragments.duplicate()
+		sorted.sort()
+		for n in sorted:
+			p.add_child(_label("#%d %s" % [n, DataDB.lore_fragment(int(n))], C_DIM, FS, true))
+
+
+func _team_status() -> String:
+	var ex: Dictionary = GameState.expedition
+	var hero: Dictionary = ex["hero"]
+	var s := "你 %s/%s HP" % [GameState._fmt(ceilf(float(hero["hp"]))), GameState._fmt(Expedition.hero_max_hp())]
+	for m in ex.get("team", []):
+		s += "   %s %s/%s" % [m["name"], GameState._fmt(ceilf(float(m["hp"]))), GameState._fmt(float(m["max_hp"]))]
+	if Expedition.active():
+		s += "\n背包 %d/%d：%s" % [Expedition.slots_of(Expedition.backpack()), Expedition.capacity(), GameState.format_cost(Expedition.backpack()) if not Expedition.backpack().is_empty() else "空"]
+	return s
+
+
+func _build_equipment(p: VBoxContainer) -> void:
+	var hero: Dictionary = GameState.expedition["hero"]
+	p.add_child(_label("装备（武器 %d/%d 格%s）" % [hero["weapons"].size(), GameState.weapon_slots(), "，拳头不占格" if not GameState.fist_uses_slot() else ""], C_DIM))
 	var g := GridContainer.new()
-	g.columns = int(grid_size[0])
-	var cells := {}
-	for r in m.get("rooms", []):
-		cells[Vector2i(int(r["pos"][0]), int(r["pos"][1]))] = r
-	for y in int(grid_size[1]):
-		for x in int(grid_size[0]):
-			var cell := PanelContainer.new()
-			cell.custom_minimum_size = Vector2(68, 30)
-			var r = cells.get(Vector2i(x, y))
-			var hb := HBoxContainer.new()
-			cell.add_child(hb)
-			var txt := ""
-			var state := ""
-			if r != null:
-				var is_base := bool(r.get("base", false))
-				txt = str(r["name"]) if is_base else "？"
-				state = "base" if is_base else ("locked" if r.has("lock") else "unknown")
-			else:
-				cell.modulate = Color(1, 1, 1, 0.15)
-			var sic := TextureRect.new()
-			sic.custom_minimum_size = Vector2(ICON, ICON)
-			sic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			sic.texture = AssetDB.icon("map", state) if state != "" else null
-			hb.add_child(sic)
-			hb.add_child(_label(txt, C_ACCENT if state == "base" else C_DIM))
-			g.add_child(cell)
+	g.columns = 2
 	p.add_child(g)
+	for w in hero["owned_weapons"]:
+		if w == "fist" and not GameState.fist_uses_slot():
+			continue
+		var wr := DataDB.row("weapons", w)
+		var on: bool = hero["weapons"].has(w)
+		var b := _small_btn("%s %s  %s伤/%ss" % ["[卸下]" if on else "[装备]", wr.get("name", w), GameState._fmt(float(wr.get("damage", 0))), str(wr.get("cooldown", 0))],
+			(func(): GameState.unequip_weapon(w)) if on else (func(): GameState.equip_weapon(w)))
+		b.icon = AssetDB.icon("weapon", w)
+		b.disabled = not on and not GameState.can_equip_weapon(w)
+		g.add_child(b)
+	if hero["owned_armors"].size() > 1:
+		var row := HBoxContainer.new()
+		row.add_child(_label("护甲 "))
+		var ob := OptionButton.new()
+		var i := 0
+		for a in hero["owned_armors"]:
+			ob.add_item("%s（%s HP）" % [DataDB.display_name(a), GameState._fmt(GameState.armor_max_hp(a))])
+			if a == hero["armor"]:
+				ob.select(i)
+			i += 1
+		ob.item_selected.connect(func(idx): GameState.equip_armor(hero["owned_armors"][idx]))
+		row.add_child(ob)
+		p.add_child(row)
+
+
+func _build_prepare(p: VBoxContainer) -> void:
+	_build_equipment(p)
+	if not GameState.expedition_unlocked():
+		p.add_child(_label("需要 %d 名幸存者和撬棍才能出发。" % int(Expedition.team_cfg().get("unlock", {}).get("population", 5)), C_DIM))
+		return
+	var heal := _small_btn("用药（1 药品，回 %s HP）" % GameState._fmt(float(Expedition.team_cfg().get("meds_heal", 10))), func(): Expedition.use_meds())
+	_upd(heal, func(b): b.disabled = GameState.res("meds") < 1 or float(GameState.expedition["hero"]["hp"]) >= Expedition.hero_max_hp())
+	p.add_child(heal)
+	var mrow := HBoxContainer.new()
+	var ml := _label("")
+	ml.custom_minimum_size = Vector2(170, 0)
+	_upd(ml, func(l): l.text = "队员 %d（最多 %d，基地可用 %d）" % [int(Expedition.plan()["members"]), Expedition.max_members("f1"), Expedition.available_members()])
+	mrow.add_child(ml)
+	mrow.add_child(_small_btn(" - ", func(): Expedition.set_plan_members(int(Expedition.plan()["members"]) - 1)))
+	mrow.add_child(_small_btn(" + ", func(): Expedition.set_plan_members(int(Expedition.plan()["members"]) + 1)))
+	p.add_child(mrow)
+	for rid in ["food", "water", "meds", "ammo", "battery"]:
+		var row := HBoxContainer.new()
+		var l := _label("")
+		l.custom_minimum_size = Vector2(170, 0)
+		var id: String = rid
+		_upd(l, func(x): x.text = "带 %s %d（仓库 %s）" % [DataDB.display_name(id), int(Expedition.plan()["supplies"].get(id, 0)), GameState._fmt(floorf(GameState.res(id)))])
+		row.add_child(l)
+		for d in [-5, -1, 1, 5]:
+			var dd: int = d
+			row.add_child(_small_btn("%+d" % dd, func(): Expedition.set_plan_supply(id, int(Expedition.plan()["supplies"].get(id, 0)) + dd)))
+		p.add_child(row)
+	var go := _small_btn("出发（一楼）", func(): Expedition.depart("f1"))
+	_upd(go, func(b):
+		b.disabled = not Expedition.can_depart()
+		b.text = "出发（一楼）  背包 %d/%d 格，每步消耗 %s" % [Expedition.slots_of(Expedition.plan()["supplies"]), Expedition.capacity(), GameState.format_cost(Expedition.move_cost_for(1 + int(Expedition.plan()["members"])))])
+	p.add_child(go)
+
+
+func _build_room(p: VBoxContainer) -> void:
+	var rid := str(GameState.expedition["room"])
+	var r := Expedition.room(rid)
+	p.add_child(_label("当前位置：%s%s" % [r.get("name", rid), "（安全屋）" if bool(r.get("safe_room", false)) else ""], C_ACCENT))
+	var ch := Expedition.room_event_choices()
+	if not ch.is_empty():
+		p.add_child(_label(str(DataDB.row("events", str(GameState.expedition["pending_event"])).get("text", "")), C_WARN, FS, true))
+		for i in ch.size():
+			var idx: int = i
+			var b := _small_btn(str(ch[i].get("text", "…")), func(): Expedition.choose_room_event(idx))
+			_upd(b, func(x): x.disabled = not Expedition.can_choose_room(idx))
+			p.add_child(b)
+	var pile := Expedition.pile()
+	if not pile.is_empty():
+		p.add_child(_label("地上：", C_DIM))
+		var g := GridContainer.new()
+		g.columns = 3
+		for k in pile:
+			var id: String = k
+			var b := _small_btn("拿 %s ×%s" % [DataDB.display_name(id), GameState._fmt(float(pile[id]))], func(): Expedition.take(id))
+			b.icon = AssetDB.icon("resource", id)
+			_upd(b, func(x): x.disabled = Expedition.free_slots() <= 0)
+			g.add_child(b)
+		g.add_child(_small_btn("全部拿走", func(): Expedition.take_all()))
+		p.add_child(g)
+	var acts := HBoxContainer.new()
+	p.add_child(acts)
+	if bool(r.get("fortify", false)) and not GameState.is_fortified(rid):
+		var f := _small_btn("设防（%s）" % GameState.format_cost(DataDB.table("fortify", {}).get("cost", {})), func(): Expedition.fortify())
+		_upd(f, func(x): x.disabled = not Expedition.can_fortify())
+		acts.add_child(f)
+	if Expedition.in_safe_room():
+		acts.add_child(_small_btn("从安全屋回大厅", func(): Expedition.return_from_safe_room()))
+	var back := _small_btn("原路撤回大厅", func(): Expedition.retreat())
+	_upd(back, func(x): x.disabled = str(GameState.expedition.get("pending_event", "")) != "")
+	acts.add_child(back)
+	var med := _small_btn("用药", func(): Expedition.use_meds())
+	_upd(med, func(x): x.disabled = Expedition.bag("meds") < 1)
+	acts.add_child(med)
+	if not Expedition.backpack().is_empty():
+		var drow := HBoxContainer.new()
+		drow.add_child(_label("放下：", C_DIM))
+		for k in Expedition.backpack():
+			var id: String = k
+			drow.add_child(_small_btn(DataDB.display_name(id), func(): Expedition.drop(id, 1)))
+		p.add_child(drow)
+
+
+func _build_map_grid() -> Control:
+	var f := str(GameState.expedition.get("floor", ""))
+	if f == "":
+		f = "f1"
+	var mp := DataDB.map(f)
+	var size: Array = mp.get("grid", [4, 3])
+	var box := VBoxContainer.new()
+	box.add_child(_label(str(mp.get("name", f)), C_DIM))
+	var g := GridContainer.new()
+	g.columns = int(size[0])
+	box.add_child(g)
+	var cur := str(GameState.expedition.get("room", ""))
+	for y in int(size[1]):
+		for x in int(size[0]):
+			var id := Expedition.room_at(f, x, y)
+			var b := Button.new()
+			b.custom_minimum_size = Vector2(96, 22)
+			if id == "":
+				b.disabled = true
+				b.modulate = Color(1, 1, 1, 0.12)
+				b.text = "墙"
+			else:
+				var st := Expedition.visible_state(id)
+				b.icon = AssetDB.icon("map", st)
+				var named := st != "unknown" or id == cur
+				b.text = ("> " if id == cur else "") + (str(Expedition.room(id).get("name", id)) if named else "？")
+				var rid := id
+				b.pressed.connect(func(): Expedition.move(rid))
+				_upd(b, func(x): x.disabled = not Expedition.can_move(rid))
+			g.add_child(b)
+	return box
+
+
+func _build_combat(p: VBoxContainer) -> void:
+	p.add_child(_label("战斗！", C_WARN, FS_BIG))
+	var c: Dictionary = Expedition.combat()
+	var eg := GridContainer.new()
+	eg.columns = 2
+	p.add_child(eg)
+	for i in c.get("enemies", []).size():
+		var idx: int = i
+		var e: Dictionary = c["enemies"][i]
+		var b := _small_btn("", func(): Expedition.set_target(idx))
+		b.icon = AssetDB.icon("enemy", str(e["id"]))
+		b.custom_minimum_size = Vector2(150, 22)
+		_upd(b, func(x):
+			var en: Dictionary = Expedition.combat().get("enemies", [{}])[idx] if Expedition.in_combat() else {}
+			if en.is_empty():
+				return
+			x.text = "%s%s %s/%s" % ["> " if int(Expedition.combat().get("target", 0)) == idx else "", DataDB.display_name(str(en["id"])), GameState._fmt(ceilf(float(en["hp"]))), GameState._fmt(float(en["max_hp"]))]
+			x.disabled = float(en["hp"]) <= 0.0)
+		eg.add_child(b)
+	var hp_l := _label("", C_ACCENT)
+	_upd(hp_l, func(l): l.text = _team_status())
+	p.add_child(hp_l)
+	var wg := GridContainer.new()
+	wg.columns = 2
+	p.add_child(wg)
+	for w in Expedition.hero_weapons():
+		var wid: String = w
+		var wr := DataDB.row("weapons", wid)
+		var b = CooldownButton.new()
+		b.text = "%s（%s 伤）" % [wr.get("name", wid), GameState._fmt(float(wr.get("damage", 1)))]
+		b.icon = AssetDB.icon("weapon", wid)
+		b.pressed.connect(func(): Expedition.attack(wid))
+		_upd(b, func(x):
+			x.disabled = not Expedition.can_attack(wid)
+			x.set_ratio(Expedition.weapon_cd(wid) / maxf(0.1, float(wr.get("cooldown", 2.0)))))
+		wg.add_child(b)
+	var med = CooldownButton.new()
+	med.text = "使用药品（+%s HP）" % GameState._fmt(float(Expedition.team_cfg().get("meds_heal", 10)))
+	med.pressed.connect(func(): Expedition.use_meds())
+	_upd(med, func(x):
+		var have := GameState.res("meds") if bool(Expedition.combat().get("at_base", false)) else Expedition.bag("meds")
+		x.disabled = have < 1 or float(Expedition.combat().get("meds_cd", 0)) > 0.0
+		x.set_ratio(float(Expedition.combat().get("meds_cd", 0)) / maxf(0.1, float(Expedition.team_cfg().get("meds_cooldown", 5)))))
+	wg.add_child(med)
 
 
 # ---------------- 刷新 ----------------
@@ -368,7 +609,7 @@ func _refresh() -> void:
 	var stage_names := {"P0": "惊魂", "P1": "灯火", "P2": "据点", "P3": "出击", "P4": "上楼", "P5": "深入", "P6": "预告"}
 	stage_label.text = "   阶段 %s %s" % [gs.stages[-1], stage_names.get(gs.stages[-1], "")]
 	tab_buttons["survivors"].visible = gs.stages.has("P1")
-	tab_buttons["explore"].visible = gs.stages.has("P3")
+	tab_buttons["explore"].visible = gs.stages.has("P3") or Expedition.in_combat()
 	tab_buttons["lobby"].visible = tab_buttons["survivors"].visible
 	if not tab_buttons[current_tab].visible:
 		current_tab = "lobby"
@@ -392,6 +633,10 @@ func _refresh() -> void:
 	btn_refuel.text = "补充燃料（%s）" % gs.format_cost(rf.get("cost", {}))
 	btn_refuel.disabled = not gs.can_refuel()
 	btn_refuel.set_ratio(gs.cooldown_left("refuel") / maxf(0.01, float(rf.get("cooldown", 5))))
+	var nxt := gs.generator_level_row(lvl + 1)
+	btn_gen_up.visible = lvl >= 1 and not nxt.is_empty() and gs.cond_met(nxt.get("requires", {}))
+	btn_gen_up.text = "升级发电机到 Lv%d（%s）" % [lvl + 1, gs.format_cost(nxt.get("cost", {}))]
+	btn_gen_up.disabled = not gs.can_upgrade_generator()
 	var any_build := false
 	for id in build_buttons:
 		var b: Button = build_buttons[id]
@@ -448,6 +693,7 @@ func _refresh() -> void:
 	key_label.text = ("关键道具：" + "、".join(keys)) if not keys.is_empty() else ""
 
 	_refresh_event()
+	_refresh_explore()
 
 
 func _refresh_event() -> void:
@@ -468,7 +714,7 @@ func _refresh_event() -> void:
 		for i in choices.size():
 			var b := Button.new()
 			b.text = str(choices[i].get("text", "…"))
-			var idx := i
+			var idx: int = i
 			b.pressed.connect(func(): GameState.choose_event(idx))
 			event_choices.add_child(b)
 	var k := 0

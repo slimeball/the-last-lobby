@@ -27,3 +27,12 @@
 
 ## 缺键处理
 `DataDB.cfg(key)` 只读 config.json，`DataDB.text(key)` 只读 lore.json。缺键时用保守默认值（文案直接显示键名），并记入 `DataDB.missing_keys`；测试会在这个列表非空时报失败。
+
+
+## 阶段 2 使用的字段
+- team.json：levels[]（hp、weapon、fallback_weapon）、max_members{f1}、backpack_slots、move_cost{small,large}、large_team_size、no_supply_damage、unlock{population, key}、ammo_shared、fist_uses_slot。
+- enemies.json：hp、damage、interval、on_death{team_damage}、on_hit{hero_cooldown_add}、summon、phase2{hp_below, interval, regen}。
+- maps/*.json：rooms[]（id、x、y、type: base/safe_room/boss、enemies、loot、key loot、lore、weapon/armor、events、lock 条件、exit_to）。
+- fortify.json：cost、effects。
+- config.json：team_out_of_ammo、wipe{lose_backpack, hero_hp}、surviving_members_return、price_rounding、cap_overrides、generator_unlock_searches、arrival 区间。
+- 存档 expedition：active、floor、room、maps{floor:{room:{visited,cleared,looted,event_done,pile}}}、fortified、team[{name,hp,max_hp}]、backpack、backpack_slots、team_level、combat、pending_event、plan{members,supplies}、hero{hp,armor,owned_armors,weapons,owned_weapons}。

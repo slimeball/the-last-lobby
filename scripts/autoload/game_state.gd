@@ -35,6 +35,10 @@ var log_lines: Array = []
 var expedition: Dictionary = {}      # 地图状态 / 设防 / 队伍 / 背包 / 主角装备（阶段 2 起使用）
 var lore_fragments: Array = []       # 已获得的剧情碎片编号
 var play_seconds: float = 0.0
+var outcome_context := ""          # "expedition"：事件结果作用在探险队（掉落进房间、战斗在房间里开打）
+
+## 【临时默认值，策划数据里没有】主角在大厅（不在探险中）每 tick 回复的 HP。没有它的话，全灭后 HP=1 又没有药品时会卡死。
+const DEFAULT_BASE_HERO_REGEN_PER_TICK := 1.0
 
 
 func _ready() -> void:
@@ -90,14 +94,22 @@ func default_expedition() -> Dictionary:
 		"backpack": {},        # 探险背包：普通资源 id -> 数量（关键道具永远不进背包）
 		"backpack_slots": int(team_t.get("backpack_slots", 20)) if team_t is Dictionary else 20,
 		"team_level": 1,
+		"combat": {},
+		"pending_event": "",
+		"plan": {"members": 0, "supplies": {}},
 		"hero": {
 			"hp": armor_max_hp("clothes"),
 			"armor": "clothes",
 			"owned_armors": ["clothes"],
-			"weapons": ["fist"],
+			"weapons": ["fist"] if fist_uses_slot() else [],
 			"owned_weapons": ["fist"],
 		},
 	}
+
+
+func fist_uses_slot() -> bool:
+	var t = DataDB.table("team", {})
+	return bool(t.get("fist_uses_slot", true)) if t is Dictionary else true
 
 
 func to_dict() -> Dictionary:
@@ -164,6 +176,19 @@ func from_dict(d: Dictionary) -> void:
 		expedition[k] = ex[k]
 	expedition["backpack_slots"] = int(expedition["backpack_slots"])
 	expedition["team_level"] = int(expedition["team_level"])
+	if not fist_uses_slot():
+		expedition["hero"]["weapons"].erase("fist")
+	for k in ["combat", "plan"]:
+		if not (expedition.get(k) is Dictionary):
+			expedition[k] = default_expedition()[k]
+	expedition["pending_event"] = str(expedition.get("pending_event", ""))
+	var pl: Dictionary = expedition["plan"]
+	pl["members"] = int(pl.get("members", 0))
+	for k in pl.get("supplies", {}):
+		pl["supplies"][k] = int(pl["supplies"][k])
+	var cb: Dictionary = expedition["combat"]
+	if cb.has("target"):
+		cb["target"] = int(cb["target"])
 	for l in d.get("lore_fragments", []):
 		lore_fragments.append(int(l))
 	play_seconds = float(d.get("play_seconds", 0.0))
@@ -415,7 +440,31 @@ func scavengers() -> int:
 	var assigned := 0
 	for k in jobs:
 		assigned += int(jobs[k])
-	return maxi(0, population - assigned)
+	return maxi(0, population - assigned - away())
+
+
+## 正在探险的队员：仍算人口、占着床位，但不干活、不吃基地的食物和水。
+func away() -> int:
+	return expedition.get("team", []).size() if bool(expedition.get("active", false)) else 0
+
+
+## 在基地的人数
+func at_base() -> int:
+	return maxi(0, population - away())
+
+
+## 让一个人离开岗位（被抽去探险）：优先拾荒者，否则从人数最多的职业里抽。
+func free_one_worker() -> void:
+	if scavengers() > 0:
+		return
+	var best := ""
+	var best_n := 0
+	for k in jobs:
+		if int(jobs[k]) > best_n:
+			best = k
+			best_n = int(jobs[k])
+	if best != "":
+		jobs[best] = best_n - 1
 
 
 func job_available(job_id: String) -> bool:
@@ -492,7 +541,7 @@ func add_survivor(text: String = "") -> bool:
 
 ## 少一个人：优先从拾荒者里扣，否则从人数最多的职业扣。
 func remove_survivor(text: String = "") -> void:
-	if population <= 0:
+	if at_base() <= 0:
 		return
 	if scavengers() <= 0:
 		var best := ""
@@ -690,27 +739,74 @@ func craft(id: String) -> bool:
 	var gives: Dictionary = r.get("gives", {})
 	for item in gives:
 		add_resource(item, float(gives[item]))
-	var hero: Dictionary = expedition["hero"]
 	if r.has("gives_weapon"):
-		var w := str(r["gives_weapon"])
-		if not hero["owned_weapons"].has(w):
-			hero["owned_weapons"].append(w)
-		var slots := int(DataDB.table("team", {}).get("hero_weapon_slots", 3))
-		if hero["weapons"].size() < slots and not hero["weapons"].has(w):
-			hero["weapons"].append(w)
+		gain_weapon(str(r["gives_weapon"]))
 	if r.has("gives_armor"):
-		var a := str(r["gives_armor"])
-		if not hero["owned_armors"].has(a):
-			hero["owned_armors"].append(a)
-		if armor_max_hp(a) > armor_max_hp(str(hero["armor"])):
-			hero["armor"] = a
-			hero["hp"] = armor_max_hp(a)
+		gain_armor(str(r["gives_armor"]))
 	var eff: Dictionary = r.get("effect", {})
 	if eff.has("backpack_slots"):
 		expedition["backpack_slots"] = int(expedition["backpack_slots"]) + int(eff["backpack_slots"])
 	if eff.has("team_level"):
 		expedition["team_level"] = maxi(int(expedition["team_level"]), int(eff["team_level"]))
 	add_log("做好了：%s。" % str(r.get("name", id)))
+	return true
+
+
+## ---- 主角装备 ----
+func weapon_slots() -> int:
+	return int(DataDB.table("team", {}).get("hero_weapon_slots", 3))
+
+
+func gain_weapon(w: String) -> void:
+	var hero: Dictionary = expedition["hero"]
+	if not hero["owned_weapons"].has(w):
+		hero["owned_weapons"].append(w)
+		add_log("得到武器：%s。" % DataDB.display_name(w))
+	equip_weapon(w)
+
+
+func can_equip_weapon(w: String) -> bool:
+	var hero: Dictionary = expedition["hero"]
+	if not hero["owned_weapons"].has(w) or hero["weapons"].has(w) or Expedition.in_combat():
+		return false
+	if w == "fist" and not fist_uses_slot():
+		return false
+	return hero["weapons"].size() < weapon_slots()
+
+
+func equip_weapon(w: String) -> bool:
+	if not can_equip_weapon(w):
+		return false
+	expedition["hero"]["weapons"].append(w)
+	return true
+
+
+func unequip_weapon(w: String) -> bool:
+	if Expedition.in_combat():
+		return false
+	if not expedition["hero"]["weapons"].has(w):
+		return false
+	expedition["hero"]["weapons"].erase(w)
+	return true
+
+
+func gain_armor(a: String) -> void:
+	var hero: Dictionary = expedition["hero"]
+	if not hero["owned_armors"].has(a):
+		hero["owned_armors"].append(a)
+		add_log("得到护甲：%s。" % DataDB.display_name(a))
+	if armor_max_hp(a) > armor_max_hp(str(hero["armor"])):
+		equip_armor(a)
+
+
+## 换护甲：最大 HP 变化时当前 HP 按差值增减（至少 1）
+func equip_armor(a: String) -> bool:
+	var hero: Dictionary = expedition["hero"]
+	if not hero["owned_armors"].has(a) or Expedition.in_combat():
+		return false
+	var diff := armor_max_hp(a) - armor_max_hp(str(hero["armor"]))
+	hero["armor"] = a
+	hero["hp"] = clampf(float(hero["hp"]) + diff, 1.0, armor_max_hp(a))
 	return true
 
 
@@ -746,26 +842,9 @@ func expedition_unlocked() -> bool:
 	return stages.has("P3")
 
 
-## 已确认规则：全灭只清空背包、主角 HP=1、已阵亡队员永久死亡；存档继续；关键道具不受影响。
+## 已确认规则：全灭只清空背包、主角 HP=1、阵亡队员永久死亡、活着的队员回到大厅；关键道具不受影响。
 func team_wipe() -> void:
-	var wipe: Dictionary = DataDB.cfg("on_team_wipe", {})
-	if bool(wipe.get("lose_backpack", true)):
-		expedition["backpack"] = {}
-	expedition["hero"]["hp"] = float(wipe.get("hero_hp", 1))
-	if not bool(wipe.get("surviving_members_return", true)):
-		push_warning("on_team_wipe.surviving_members_return=false 暂未实现，按幸存队员返回处理")
-	var alive := 0
-	for m in expedition.get("team", []):
-		if float(m.get("hp", 0)) > 0.0:
-			alive += 1
-	var dead: int = expedition.get("team", []).size() - alive
-	for i in dead:
-		remove_survivor()
-	expedition["team"] = []
-	expedition["active"] = false
-	expedition["floor"] = ""
-	expedition["room"] = ""
-	add_log("你在大厅醒来，是幸存者们把你拖了回来。背包里的东西全丢了。")
+	Expedition.wipe()
 
 
 # ============ 基地事件 ============
@@ -865,8 +944,11 @@ func _apply_outcome(o: Dictionary, is_choice: bool) -> void:
 			else:
 				remove_survivor()
 	if o.has("loot"):
-		for id in o["loot"]:
-			add_resource(id, float(o["loot"][id]))
+		if outcome_context == "expedition":
+			Expedition.add_event_loot(o["loot"])
+		else:
+			for id in o["loot"]:
+				add_resource(id, float(o["loot"][id]))
 	if o.has("chance") and o["chance"] is Dictionary:
 		if rng.randf() < float(o["chance"].get("p", 0)):
 			_apply_outcome(o["chance"], false)
@@ -882,12 +964,17 @@ func _apply_outcome(o: Dictionary, is_choice: bool) -> void:
 		_apply_outcome(picked, false)
 	if o.has("combat"):
 		combat_requested.emit(o["combat"])
-		add_log(DataDB.text("combat_stub"))
+		if outcome_context == "expedition":
+			Expedition.start_combat(o["combat"], false)
+		elif not Expedition.active() and not Expedition.in_combat():
+			Expedition.start_combat(o["combat"], true)   # 基地里的小战斗：只有主角
+		else:
+			add_log(DataDB.text("combat_stub"))   # 主角在外面，留守的人顶住了门
 	if o.has("risk") and o["risk"] is Dictionary:
 		if rng.randf() < float(o["risk"].get("p", 0)):
 			queued_events.append(str(o["risk"].get("trigger", "")))
 	if o.has("team_damage") and bool(expedition.get("active", false)):
-		pass # 阶段 2：探险中全队扣血
+		Expedition.damage_all(float(o["team_damage"]))
 
 
 func _timeout_event(id: String) -> void:
@@ -910,6 +997,7 @@ func advance(dt: float) -> void:
 	_advance_arrivals(dt)
 	_advance_starvation(dt)
 	_advance_events(dt)
+	Expedition.advance(dt)
 	check_stages()
 
 
@@ -930,7 +1018,7 @@ func _advance_arrivals(dt: float) -> void:
 
 
 func _advance_starvation(dt: float) -> void:
-	if bool(flags.get("starving", false)) and population > 0:
+	if bool(flags.get("starving", false)) and at_base() > 0:
 		timers["starve"] = float(timers["starve"]) - dt
 		if float(timers["starve"]) <= 0.0:
 			timers["starve"] = _starve_interval()
@@ -967,13 +1055,17 @@ func _advance_events(dt: float) -> void:
 func do_tick() -> void:
 	var upkeep = DataDB.cfg("base_upkeep_per_survivor_per_tick", {})
 	var short := false
-	if upkeep is Dictionary and population > 0:
+	var eaters := at_base()
+	if upkeep is Dictionary and eaters > 0:
 		for id in upkeep:
-			var need := float(upkeep[id]) * population
+			var need := float(upkeep[id]) * eaters
 			if res(id) + EPS < need:
 				short = true
 			resources[id] = maxf(0.0, res(id) - need)
 	flags["starving"] = short
+	if not bool(expedition.get("active", false)):
+		var hero: Dictionary = expedition["hero"]
+		hero["hp"] = minf(armor_max_hp(str(hero["armor"])), float(hero["hp"]) + DEFAULT_BASE_HERO_REGEN_PER_TICK)
 	for j in DataDB.rows("jobs"):
 		var jid := str(j["id"])
 		var cnt := workers(jid)
@@ -1022,7 +1114,6 @@ func _try_stage(s: String, ok: bool) -> void:
 	if i > 0 and not stages.has(STAGES[i - 1]):
 		return
 	stages.append(s)
-	var t := DataDB.text("stage_" + s)
-	if t != "stage_" + s:
-		add_log(t)
+	if DataDB.has_text("stage_" + s):
+		add_log(DataDB.text("stage_" + s))
 	stage_unlocked.emit(s)

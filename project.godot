@@ -10,6 +10,7 @@ config/features=PackedStringArray("4.3", "GL Compatibility")
 DataDB="*res://scripts/autoload/data_db.gd"
 AssetDB="*res://scripts/autoload/asset_db.gd"
 GameState="*res://scripts/autoload/game_state.gd"
+Expedition="*res://scripts/autoload/expedition.gd"
 TickClock="*res://scripts/autoload/tick_clock.gd"
 SaveSystem="*res://scripts/autoload/save_system.gd"
 

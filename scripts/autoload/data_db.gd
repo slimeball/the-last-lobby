@@ -109,6 +109,12 @@ func text_list(key: String) -> Array:
 	return [] if v == null else [str(v)]
 
 
+## 可选文案（不存在也不算缺键）
+func has_text(key: String) -> bool:
+	var lore = tables.get("lore", {})
+	return lore is Dictionary and lore.has(key)
+
+
 func _text_raw(key: String):
 	var lore = tables.get("lore", {})
 	if lore is Dictionary and lore.has(key):

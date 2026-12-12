@@ -1,0 +1,815 @@
+extends Node
+## Expedition：探险队、楼层地图、房间、背包、战斗（阶段 2）。
+## 状态全部放在 GameState.expedition（随存档保存），这里只有规则。数值只来自 team / weapons / armors / enemies / maps / fortify / events / lore。
+
+signal combat_started
+signal combat_ended(won: bool)
+signal room_entered(room_id: String)
+
+const DIRS := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
+const STAGE_FLOORS := ["f1"]   # 本阶段开放的楼层；楼梯 / 电梯通往的楼层在阶段 3 接入
+
+var _grid: Dictionary = {}     # floor -> {Vector2i: room_id}
+
+
+func _ready() -> void:
+	for f in DataDB.MAP_IDS:
+		var g := {}
+		for r in DataDB.map(f).get("rooms", []):
+			g[Vector2i(int(r["pos"][0]), int(r["pos"][1]))] = str(r["id"])
+		_grid[f] = g
+
+
+func ex() -> Dictionary:
+	return GameState.expedition
+
+
+func team_cfg() -> Dictionary:
+	var t = DataDB.table("team", {})
+	return t if t is Dictionary else {}
+
+
+func active() -> bool:
+	return bool(ex().get("active", false))
+
+
+func in_combat() -> bool:
+	return bool(ex().get("combat", {}).get("active", false))
+
+
+# ================= 地图 =================
+
+func room(id: String) -> Dictionary:
+	return DataDB.row("rooms", id)
+
+
+func room_pos(id: String) -> Vector2i:
+	var p: Array = room(id).get("pos", [0, 0])
+	return Vector2i(int(p[0]), int(p[1]))
+
+
+func room_state(id: String) -> Dictionary:
+	var f := DataDB.room_floor(id)
+	var maps: Dictionary = ex()["maps"]
+	if not maps.has(f):
+		maps[f] = {}
+	if not maps[f].has(id):
+		maps[f][id] = {"visited": false, "cleared": false, "looted": false, "event_done": false, "pile": {}}
+	var st: Dictionary = maps[f][id]
+	for k in ["visited", "cleared", "looted", "event_done"]:
+		if not st.has(k):
+			st[k] = false
+	if not st.has("pile"):
+		st["pile"] = {}
+	return st
+
+
+func neighbors(id: String) -> Array:
+	var f := DataDB.room_floor(id)
+	var g: Dictionary = _grid.get(f, {})
+	var out := []
+	for d in DIRS:
+		var p: Vector2i = room_pos(id) + d
+		if g.has(p):
+			out.append(g[p])
+	return out
+
+
+func room_at(floor_id: String, x: int, y: int) -> String:
+	return str(_grid.get(floor_id, {}).get(Vector2i(x, y), ""))
+
+
+func is_open(id: String) -> bool:
+	var r := room(id)
+	return not r.has("lock") or GameState.cond_met(r["lock"])
+
+
+func is_known(id: String) -> bool:
+	if room_state(id)["visited"] or bool(room(id).get("base", false)):
+		return true
+	for n in neighbors(id):
+		if room_state(n)["visited"] or bool(room(n).get("base", false)):
+			return true
+	return false
+
+
+## 界面用的房间状态：base / fortified / safe_room / cleared / locked / boss / unknown
+func visible_state(id: String) -> String:
+	var r := room(id)
+	var st := room_state(id)
+	if bool(r.get("base", false)):
+		return "base"
+	if GameState.is_fortified(id):
+		return "fortified"
+	if st["visited"] and bool(r.get("safe_room", false)):
+		return "safe_room"
+	if st["cleared"]:
+		return "cleared"
+	if is_known(id):
+		if r.has("lock") and not is_open(id):
+			return "locked"
+		if bool(r.get("boss", false)):
+			return "boss"
+	return "unknown"
+
+
+# ================= 队伍与背包 =================
+
+func max_members(floor_id: String = "f1") -> int:
+	return int(team_cfg().get("max_members", {}).get(floor_id, 0))
+
+
+## 在基地、可以被抽调的人（不含正在外面的队员）
+func available_members() -> int:
+	return GameState.population - GameState.away()
+
+
+func plan() -> Dictionary:
+	if not ex().has("plan"):
+		ex()["plan"] = {"members": 0, "supplies": {}}
+	return ex()["plan"]
+
+
+func set_plan_members(n: int) -> void:
+	plan()["members"] = clampi(n, 0, mini(max_members(STAGE_FLOORS[0]), available_members()))
+
+
+func set_plan_supply(res_id: String, n: int) -> void:
+	var s: Dictionary = plan()["supplies"]
+	var others := slots_of(s) - int(ceil(float(s.get(res_id, 0))))
+	n = clampi(n, 0, mini(int(floor(GameState.res(res_id))), capacity() - others))
+	if n <= 0:
+		s.erase(res_id)
+	else:
+		s[res_id] = n
+
+
+func capacity() -> int:
+	return int(ex().get("backpack_slots", 20))
+
+
+func slots_of(bag: Dictionary) -> int:
+	var n := 0
+	for k in bag:
+		n += int(ceil(float(bag[k]) - 0.0001))
+	return n
+
+
+func backpack() -> Dictionary:
+	return ex()["backpack"]
+
+
+func free_slots() -> int:
+	return capacity() - slots_of(backpack())
+
+
+func bag(id: String) -> float:
+	return float(backpack().get(id, 0.0))
+
+
+func bag_add(id: String, amount: float) -> void:
+	var v := bag(id) + amount
+	if v <= 0.0001:
+		backpack().erase(id)
+	else:
+		backpack()[id] = v
+
+
+func bag_can_afford(cost: Dictionary) -> bool:
+	for k in cost:
+		if bag(k) + 0.0001 < float(cost[k]):
+			return false
+	return true
+
+
+func bag_spend(cost: Dictionary) -> bool:
+	if not bag_can_afford(cost):
+		return false
+	for k in cost:
+		bag_add(k, -float(cost[k]))
+	return true
+
+
+func can_depart() -> bool:
+	var p := plan()
+	return GameState.expedition_unlocked() and not active() and not in_combat() \
+		and int(p["members"]) <= mini(max_members(STAGE_FLOORS[0]), available_members()) \
+		and GameState.can_afford(p["supplies"]) and slots_of(p["supplies"]) <= capacity() \
+		and float(ex()["hero"]["hp"]) > 0.0
+
+
+func member_hp_max() -> float:
+	return float(GameState.team_level_row().get("hp", 8))
+
+
+func depart(floor_id: String = "f1") -> bool:
+	if not can_depart():
+		return false
+	var p := plan()
+	GameState.spend(p["supplies"])
+	ex()["backpack"] = {}
+	for k in p["supplies"]:
+		bag_add(k, float(p["supplies"][k]))
+	var team := []
+	ex()["team"] = team
+	ex()["active"] = true
+	for i in int(p["members"]):
+		GameState.free_one_worker()
+		team.append({"name": "队员 %d" % (i + 1), "hp": member_hp_max(), "max_hp": member_hp_max()})
+	ex()["floor"] = floor_id
+	var entry := str(DataDB.map(floor_id).get("entry", ""))
+	ex()["room"] = entry
+	var st := room_state(entry)
+	st["visited"] = true
+	st["cleared"] = true
+	GameState.add_log("你撕开封条，带着 %d 名队员走出大厅。" % team.size())
+	AssetDB.play_music("explore")
+	return true
+
+
+## 回到大厅：背包卸到基地（超出上限的部分丢掉），活着的队员回到基地（拾荒者）。
+func go_home(reason: String = "") -> void:
+	var lost := []
+	for k in backpack().keys():
+		var amt := bag(k)
+		var got := GameState.add_resource(k, amt)
+		if amt - got > 0.05:
+			lost.append("%s %s" % [DataDB.display_name(k), GameState._fmt(amt - got)])
+	ex()["backpack"] = {}
+	ex()["team"] = []
+	ex()["active"] = false
+	ex()["floor"] = ""
+	ex()["room"] = ""
+	ex()["pending_event"] = ""
+	GameState.add_log(reason if reason != "" else "你们回到了大厅，把背包里的东西放进仓库。")
+	if not lost.is_empty():
+		GameState.add_log("仓库放不下，丢掉了：" + "，".join(lost))
+	AssetDB.play_music("lobby")
+
+
+## 全灭（已确认规则）：背包清空、主角 HP = on_team_wipe.hero_hp、关键道具不受影响、活着的队员回到大厅、阵亡的已在阵亡时移除。
+func wipe() -> void:
+	var w = DataDB.cfg("on_team_wipe", {})
+	if not (w is Dictionary):
+		w = {}
+	if bool(w.get("lose_backpack", true)):
+		ex()["backpack"] = {}
+	ex()["hero"]["hp"] = float(w.get("hero_hp", 1))
+	ex()["combat"] = {}
+	for m in ex()["team"].duplicate():
+		if float(m.get("hp", 0)) <= 0.0:
+			_member_dies(m, false)
+	ex()["team"] = []
+	ex()["active"] = false
+	ex()["floor"] = ""
+	ex()["room"] = ""
+	ex()["pending_event"] = ""
+	GameState.add_log("你在大厅醒来，是幸存者们把你拖了回来。背包里的东西全丢了。")
+	AssetDB.play_music("lobby")
+
+
+func _member_dies(m: Dictionary, log_it: bool = true) -> void:
+	ex()["team"].erase(m)
+	GameState.population = maxi(0, GameState.population - 1)
+	if log_it:
+		GameState.add_log("%s 倒下了，再也没有起来。" % str(m.get("name", "队员")))
+
+
+func team_size() -> int:
+	return 1 + ex()["team"].size()
+
+
+func move_cost() -> Dictionary:
+	return move_cost_for(team_size())
+
+
+## 每走一步的补给消耗；队伍人数（含主角）达到 large_team_size 时用 large
+func move_cost_for(size: int) -> Dictionary:
+	var mc: Dictionary = team_cfg().get("move_cost", {})
+	if size >= int(mc.get("large_team_size", 3)):
+		return mc.get("large", {})
+	return mc.get("small", {})
+
+
+func can_move(to: String) -> bool:
+	return active() and not in_combat() and str(ex().get("pending_event", "")) == "" \
+		and neighbors(str(ex()["room"])).has(to) and is_open(to)
+
+
+func move(to: String) -> bool:
+	if not can_move(to):
+		return false
+	var r := room(to)
+	if r.has("exit_to") and not STAGE_FLOORS.has(DataDB.room_floor(str(r["exit_to"]))):
+		room_state(to)["visited"] = true
+		GameState.add_log("%s 通往%s，将在下一阶段开放。" % [str(r.get("name", to)), DataDB.map(DataDB.room_floor(str(r["exit_to"]))).get("name", "")])
+		return false
+	_pay_step()
+	if not active():
+		return true   # 断补给掉血导致全灭
+	ex()["room"] = to
+	_enter(to)
+	return true
+
+
+func _pay_step() -> void:
+	var cost := move_cost()
+	if not bag_spend(cost):
+		for k in cost:
+			bag_add(k, -minf(bag(k), float(cost[k])))
+		var dmg := float(team_cfg().get("no_supply_damage_per_move", 2))
+		GameState.add_log("补给耗尽，大家又饿又渴（全员 -%s HP）。" % GameState._fmt(dmg))
+		damage_all(dmg)
+
+
+func _enter(id: String) -> void:
+	var r := room(id)
+	var st := room_state(id)
+	var first := not bool(st["visited"])
+	st["visited"] = true
+	room_entered.emit(id)
+	if bool(r.get("base", false)):
+		go_home()
+		return
+	if first:
+		GameState.add_log("你们进入了%s。" % str(r.get("name", id)))
+	if not bool(st["cleared"]) and not r.get("enemies", []).is_empty():
+		start_combat(r["enemies"], false)
+		return
+	if not bool(st["cleared"]):
+		_on_cleared(id)
+	elif bool(r.get("safe_room", false)):
+		heal_all()
+
+
+func heal_all() -> void:
+	ex()["hero"]["hp"] = hero_max_hp()
+	for m in ex()["team"]:
+		m["hp"] = float(m.get("max_hp", member_hp_max()))
+	GameState.add_log("安全屋里能喘口气，大家的伤都处理好了。")
+
+
+## 房间清空后：剧情碎片、武器护甲、关键道具直接拿；普通物资进房间“地上”，玩家选择带走；再触发房间事件。
+func _on_cleared(id: String) -> void:
+	var r := room(id)
+	var st := room_state(id)
+	st["cleared"] = true
+	if bool(r.get("boss", false)):
+		for e in r.get("enemies", []):
+			GameState.flags["boss_" + str(e) + "_dead"] = true
+	if not bool(st["looted"]):
+		st["looted"] = true
+		if r.has("lore"):
+			pick_lore(int(r["lore"]))
+		if r.has("weapon"):
+			GameState.gain_weapon(str(r["weapon"]))
+		if r.has("armor"):
+			GameState.gain_armor(str(r["armor"]))
+		var loot: Dictionary = r.get("loot", {})
+		for k in loot:
+			if DataDB.is_key_item(k):
+				GameState.add_resource(k, float(loot[k]))
+				GameState.add_log("拿到了关键道具：%s。" % DataDB.display_name(k))
+				AssetDB.play_sfx("keycard_swipe")
+			else:
+				st["pile"][k] = float(st["pile"].get(k, 0)) + float(loot[k])
+		if not st["pile"].is_empty():
+			GameState.add_log("地上能找到：%s。" % GameState.format_cost(st["pile"]))
+	if bool(r.get("safe_room", false)):
+		heal_all()
+	if r.has("event") and not bool(st["event_done"]):
+		start_room_event(str(r["event"]))
+
+
+func pick_lore(n: int) -> void:
+	if GameState.lore_fragments.has(n):
+		return
+	GameState.lore_fragments.append(n)
+	GameState.add_log("【碎片 #%d】%s" % [n, DataDB.lore_fragment(n)])
+
+
+func pile() -> Dictionary:
+	return room_state(str(ex()["room"]))["pile"] if active() else {}
+
+
+## 从地上拿到背包，受背包格数限制。amount < 0 表示能拿多少拿多少。返回实际拿了多少。
+func take(res_id: String, amount: float = -1.0) -> float:
+	if not active() or in_combat():
+		return 0.0
+	var p := pile()
+	var have := float(p.get(res_id, 0))
+	var n := have if amount < 0 else minf(amount, have)
+	n = minf(n, float(free_slots()))
+	n = floorf(n + 0.0001)
+	if n <= 0:
+		return 0.0
+	bag_add(res_id, n)
+	if have - n <= 0.0001:
+		p.erase(res_id)
+	else:
+		p[res_id] = have - n
+	return n
+
+
+func take_all() -> void:
+	for k in pile().keys():
+		take(k)
+
+
+## 放下背包里的东西到当前房间地上（腾格子）
+func drop(res_id: String, amount: float = 1.0) -> void:
+	if not active() or in_combat():
+		return
+	var n := minf(amount, bag(res_id))
+	if n <= 0:
+		return
+	bag_add(res_id, -n)
+	var p := pile()
+	p[res_id] = float(p.get(res_id, 0)) + n
+
+
+func can_fortify() -> bool:
+	if not active() or in_combat():
+		return false
+	var id := str(ex()["room"])
+	var f = DataDB.table("fortify", {})
+	return bool(room(id).get("fortify", false)) and room_state(id)["cleared"] and not GameState.is_fortified(id) \
+		and f is Dictionary and GameState.can_afford(f.get("cost", {}))
+
+
+## 设防：花费从基地仓库扣（fortify.cost）。效果由 GameState 的查询函数按 fortified 列表自动生效。
+func fortify() -> bool:
+	if not can_fortify():
+		return false
+	var id := str(ex()["room"])
+	GameState.spend(DataDB.table("fortify", {}).get("cost", {}))
+	ex()["fortified"].append(id)
+	GameState.add_log("%s 设防完成，成了据点的一部分。" % str(room(id).get("name", id)))
+	return true
+
+
+func in_safe_room() -> bool:
+	return active() and not in_combat() and bool(room(str(ex()["room"])).get("safe_room", false)) and room_state(str(ex()["room"]))["cleared"]
+
+
+func return_from_safe_room() -> bool:
+	if not in_safe_room():
+		return false
+	go_home("你们从安全屋的通道直接回到了大厅。")
+	return true
+
+
+## 原路返回：沿已探索的房间走最短路回入口，每步照常消耗补给。
+func path_home() -> Array:
+	var start := str(ex().get("room", ""))
+	var goal := str(DataDB.map(str(ex().get("floor", "f1"))).get("entry", ""))
+	return find_path(start, goal, true)
+
+
+func find_path(start: String, goal: String, visited_only: bool) -> Array:
+	if start == "" or goal == "":
+		return []
+	var prev := {start: ""}
+	var q := [start]
+	while not q.is_empty():
+		var cur: String = q.pop_front()
+		if cur == goal:
+			break
+		for n in neighbors(cur):
+			if prev.has(n) or not is_open(n):
+				continue
+			if visited_only and not room_state(n)["visited"] and n != goal:
+				continue
+			prev[n] = cur
+			q.append(n)
+	if not prev.has(goal):
+		return []
+	var path := []
+	var c := goal
+	while c != start:
+		path.push_front(c)
+		c = prev[c]
+	return path
+
+
+func retreat() -> bool:
+	if not active() or in_combat() or str(ex().get("pending_event", "")) != "":
+		return false
+	if bool(room(str(ex()["room"])).get("base", false)):
+		go_home()
+		return true
+	for step in path_home():
+		if not active():
+			break
+		move(step)
+	return true
+
+
+# ================= 房间事件 =================
+
+func start_room_event(eid: String) -> void:
+	var e := DataDB.row("events", eid)
+	var st := room_state(str(ex()["room"]))
+	if e.is_empty():
+		st["event_done"] = true
+		return
+	var ch = e.get("chance", null)
+	if (ch is float or ch is int) and GameState.rng.randf() >= float(ch):
+		st["event_done"] = true
+		return
+	GameState.add_log(str(e.get("text", "")))
+	if e.get("choices", []).is_empty():
+		st["event_done"] = true
+		_apply(e.get("effect", {}), false)
+	else:
+		ex()["pending_event"] = eid
+
+
+func room_event_choices() -> Array:
+	var eid := str(ex().get("pending_event", ""))
+	return DataDB.row("events", eid).get("choices", []) if eid != "" else []
+
+
+func can_choose_room(i: int) -> bool:
+	var ch := room_event_choices()
+	return i >= 0 and i < ch.size() and bag_can_afford(ch[i].get("cost", {}))
+
+
+func choose_room_event(i: int) -> bool:
+	if not can_choose_room(i):
+		return false
+	var c: Dictionary = room_event_choices()[i]
+	bag_spend(c.get("cost", {}))
+	ex()["pending_event"] = ""
+	room_state(str(ex()["room"]))["event_done"] = true
+	_apply(c, true)
+	return true
+
+
+## 探险中的事件结果：掉落进当前房间地上，战斗在当前房间开打，team_damage 扣全队。
+func _apply(o: Dictionary, is_choice: bool) -> void:
+	GameState.outcome_context = "expedition"
+	GameState._apply_outcome(o, is_choice)
+	GameState.outcome_context = ""
+
+
+func add_event_loot(loot: Dictionary) -> void:
+	var p := pile()
+	for k in loot:
+		if DataDB.is_key_item(k):
+			GameState.add_resource(k, float(loot[k]))
+		else:
+			p[k] = float(p.get(k, 0)) + float(loot[k])
+	GameState.add_log("找到了：%s。" % GameState.format_cost(loot))
+
+
+# ================= 战斗 =================
+
+func hero_max_hp() -> float:
+	return GameState.armor_max_hp(str(ex()["hero"]["armor"]))
+
+
+func combat() -> Dictionary:
+	if not ex().has("combat") or not (ex()["combat"] is Dictionary):
+		ex()["combat"] = {}
+	return ex()["combat"]
+
+
+func _new_enemy(eid: String) -> Dictionary:
+	var e := DataDB.row("enemies", eid)
+	return {"id": eid, "hp": float(e.get("hp", 1)), "max_hp": float(e.get("hp", 1)), "t": float(e.get("interval", 2.0)), "regen_t": 0.0}
+
+
+func start_combat(enemy_ids: Array, at_base: bool) -> void:
+	var enemies := []
+	for eid in enemy_ids:
+		enemies.append(_new_enemy(str(eid)))
+	var members_t := []
+	for m in ex()["team"]:
+		members_t.append(0.5)
+	ex()["combat"] = {"active": true, "at_base": at_base, "enemies": enemies, "hero_cd": {}, "meds_cd": 0.0,
+		"members_t": members_t, "elapsed": 0.0, "target": 0, "summoned": false}
+	var names := []
+	for e in enemies:
+		names.append(DataDB.display_name(str(e["id"])))
+	GameState.add_log("遭遇：" + "、".join(names) + "！")
+	var boss := false
+	for e in enemies:
+		boss = boss or bool(DataDB.row("enemies", str(e["id"])).get("boss", false))
+	AssetDB.play_music("boss" if boss else "explore")
+	combat_started.emit()
+
+
+## 主角可用的武器按钮：已装备的 + 拳头（fist_uses_slot = false 时拳头永远在，不占格）
+func hero_weapons() -> Array:
+	var out: Array = ex()["hero"]["weapons"].duplicate()
+	if not bool(team_cfg().get("fist_uses_slot", true)) and not out.has("fist"):
+		out.append("fist")
+	return out
+
+
+func _wallet_can(cost: Dictionary) -> bool:
+	return GameState.can_afford(cost) if bool(combat().get("at_base", false)) else bag_can_afford(cost)
+
+
+func _wallet_spend(cost: Dictionary) -> bool:
+	return GameState.spend(cost) if bool(combat().get("at_base", false)) else bag_spend(cost)
+
+
+func weapon_cd(w: String) -> float:
+	return float(combat().get("hero_cd", {}).get(w, 0.0))
+
+
+func can_attack(w: String) -> bool:
+	if not in_combat() or not hero_weapons().has(w) or weapon_cd(w) > 0.0:
+		return false
+	return _wallet_can(DataDB.row("weapons", w).get("uses", {}))
+
+
+func alive_enemies() -> Array:
+	var out := []
+	for e in combat().get("enemies", []):
+		if float(e["hp"]) > 0.0:
+			out.append(e)
+	return out
+
+
+func _target() -> Dictionary:
+	var al := alive_enemies()
+	if al.is_empty():
+		return {}
+	var i := clampi(int(combat().get("target", 0)), 0, combat()["enemies"].size() - 1)
+	var t: Dictionary = combat()["enemies"][i]
+	return t if float(t["hp"]) > 0.0 else al[0]
+
+
+func set_target(i: int) -> void:
+	combat()["target"] = i
+
+
+func attack(w: String) -> bool:
+	if not can_attack(w):
+		return false
+	var wr := DataDB.row("weapons", w)
+	_wallet_spend(wr.get("uses", {}))
+	combat()["hero_cd"][w] = float(wr.get("cooldown", 2.0))
+	var t := _target()
+	_hit_enemy(t, float(wr.get("damage", 1)), float(wr.get("stun", 0.0)))
+	AssetDB.play_sfx("weapon_" + w)
+	_check_win()
+	return true
+
+
+func _hit_enemy(e: Dictionary, dmg: float, stun: float) -> void:
+	if e.is_empty() or float(e["hp"]) <= 0.0:
+		return
+	e["hp"] = maxf(0.0, float(e["hp"]) - dmg)
+	if stun > 0.0:
+		e["t"] = float(e["t"]) + stun
+	if float(e["hp"]) <= 0.0:
+		var er := DataDB.row("enemies", str(e["id"]))
+		GameState.add_log("%s 倒下了。" % str(er.get("name", e["id"])))
+		AssetDB.play_sfx("enemy_death")
+		var od: Dictionary = er.get("on_death", {})
+		if od.has("team_damage"):
+			GameState.add_log("它爆开了，全队 -%s HP。" % GameState._fmt(float(od["team_damage"])))
+			damage_all(float(od["team_damage"]))
+
+
+## 队员武器：team_level 对应武器；需要弹药且背包里没有时按 config.team_out_of_ammo 处理（melee→fallback_weapon，stop→不攻击）
+func member_weapon() -> String:
+	var row := GameState.team_level_row()
+	var w := str(row.get("weapon", "fist"))
+	var uses: Dictionary = DataDB.row("weapons", w).get("uses", {})
+	if uses.is_empty() or _wallet_can(uses):
+		return w
+	if str(DataDB.cfg("team_out_of_ammo", "melee")) == "melee":
+		return str(row.get("fallback_weapon", "fist"))
+	return ""
+
+
+func use_meds() -> bool:
+	var hero: Dictionary = ex()["hero"]
+	var cost := {"meds": 1}
+	if in_combat():
+		if float(combat().get("meds_cd", 0)) > 0.0 or not _wallet_can(cost):
+			return false
+		_wallet_spend(cost)
+		combat()["meds_cd"] = float(team_cfg().get("meds_cooldown", 5))
+	elif active():
+		if not bag_spend(cost):
+			return false
+	elif not GameState.spend(cost):
+		return false
+	hero["hp"] = minf(hero_max_hp(), float(hero["hp"]) + float(team_cfg().get("meds_heal", 10)))
+	return true
+
+
+func damage_all(d: float) -> void:
+	for m in ex()["team"].duplicate():
+		m["hp"] = float(m["hp"]) - d
+		if float(m["hp"]) <= 0.0:
+			_member_dies(m)
+	_damage_hero(d)
+
+
+func _damage_hero(d: float) -> void:
+	var hero: Dictionary = ex()["hero"]
+	hero["hp"] = float(hero["hp"]) - d
+	if float(hero["hp"]) <= 0.0:
+		var at_base := bool(combat().get("at_base", false))
+		combat()["active"] = false
+		combat_ended.emit(false)
+		if at_base:
+			hero["hp"] = float(DataDB.cfg("on_team_wipe", {}).get("hero_hp", 1))
+			ex()["combat"] = {}
+			GameState.add_log("你被扑倒在地，幸存者们把它赶了出去。")
+		else:
+			wipe()
+
+
+func advance(dt: float) -> void:
+	if not in_combat():
+		return
+	var c := combat()
+	c["elapsed"] = float(c["elapsed"]) + dt
+	for w in c["hero_cd"].keys():
+		c["hero_cd"][w] = maxf(0.0, float(c["hero_cd"][w]) - dt)
+	c["meds_cd"] = maxf(0.0, float(c.get("meds_cd", 0)) - dt)
+	# 队员自动攻击
+	var team: Array = ex()["team"]
+	while c["members_t"].size() < team.size():
+		c["members_t"].append(0.5)
+	for i in team.size():
+		c["members_t"][i] = float(c["members_t"][i]) - dt
+		if float(c["members_t"][i]) <= 0.0:
+			var w := member_weapon()
+			if w == "":
+				c["members_t"][i] = 1.0
+				continue
+			var wr := DataDB.row("weapons", w)
+			_wallet_spend(wr.get("uses", {}))
+			c["members_t"][i] = float(c["members_t"][i]) + float(wr.get("cooldown", 2.0))
+			_hit_enemy(_target(), float(wr.get("damage", 1)), 0.0)
+	if _check_win():
+		return
+	# 敌人
+	for e in c["enemies"].duplicate():
+		if float(e["hp"]) <= 0.0 or not in_combat():
+			continue
+		var er := DataDB.row("enemies", str(e["id"]))
+		var interval := float(er.get("interval", 2.0))
+		var ph: Dictionary = er.get("phase2", {})
+		var in_ph2 := not ph.is_empty() and float(e["hp"]) < float(e["max_hp"]) * float(ph.get("hp_below", 0))
+		if in_ph2 and ph.has("interval"):
+			interval = float(ph["interval"])
+		if in_ph2 and ph.has("regen"):
+			e["regen_t"] = float(e["regen_t"]) + dt
+			var every := float(ph["regen"].get("every", 10))
+			if float(e["regen_t"]) >= every:
+				e["regen_t"] = float(e["regen_t"]) - every
+				e["hp"] = minf(float(e["max_hp"]), float(e["hp"]) + float(ph["regen"].get("amount", 0)))
+		var sm: Dictionary = er.get("summon", {})
+		if not sm.is_empty() and not bool(e.get("summoned", false)) and float(c["elapsed"]) >= float(sm.get("after", 0)):
+			e["summoned"] = true
+			c["enemies"].append(_new_enemy(str(sm.get("enemy", ""))))
+			GameState.add_log("%s 的嚎叫引来了%s。" % [str(er.get("name", "")), DataDB.display_name(str(sm.get("enemy", "")))])
+		e["t"] = float(e["t"]) - dt
+		if float(e["t"]) <= 0.0:
+			e["t"] = float(e["t"]) + interval
+			_enemy_attack(e, er)
+
+
+func _enemy_attack(e: Dictionary, er: Dictionary) -> void:
+	var team: Array = ex()["team"]
+	var pick := GameState.rng.randi_range(0, team.size())   # 0 = 主角
+	var dmg := float(er.get("damage", 1))
+	AssetDB.play_sfx("hit_taken")
+	if pick == 0 or team.is_empty():
+		_damage_hero(dmg)
+		var oh: Dictionary = er.get("on_hit", {})
+		if oh.has("hero_cooldown_add") and in_combat():
+			for w in hero_weapons():
+				combat()["hero_cd"][w] = weapon_cd(w) + float(oh["hero_cooldown_add"])
+	else:
+		var m: Dictionary = team[pick - 1]
+		m["hp"] = float(m["hp"]) - dmg
+		if float(m["hp"]) <= 0.0:
+			_member_dies(m)
+			combat()["members_t"].remove_at(pick - 1)
+
+
+func _check_win() -> bool:
+	if not in_combat() or not alive_enemies().is_empty():
+		return false
+	var at_base := bool(combat().get("at_base", false))
+	ex()["combat"] = {}
+	AssetDB.play_sfx("victory_jingle")
+	combat_ended.emit(true)
+	if at_base:
+		GameState.add_log("门口安静下来了。")
+		AssetDB.play_music("lobby")
+	elif active():
+		AssetDB.play_music("explore")
+		_on_cleared(str(ex()["room"]))
+	return true
