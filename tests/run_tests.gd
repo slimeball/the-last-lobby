@@ -52,6 +52,10 @@ func _process(_d: float) -> bool:
 	test_crafted_locks()
 	test_backpack_leftover()
 	test_search_duration()
+	test_battery_data()
+	test_stage3_rules()
+	if OS.get_environment("PACING_SEEDS") != "0":
+		test_baton_always()
 	print("")
 	for w in warns:
 		print("WARN: ", w)
@@ -710,7 +714,9 @@ func test_search_duration() -> void:
 
 ## ---------------- 阶段 3：脚本玩家打到结局 ----------------
 const BOT_FLOORS := ["f1", "f2", "b1"]
-const BOT_CRAFTS := ["pipe", "axe", "backpack", "riot_vest", "team_lv2", "hazmat", "shotgun", "team_lv3"]
+const BOT_CRAFTS := ["pipe", "axe", "baton", "backpack", "riot_vest", "team_lv2", "hazmat", "shotgun", "team_lv3"]
+var bot_mode := ""                 # "baton"：永远用电击棍、不给发电机 Lv3 留电池（g-4 的电池测试）
+var relax_pacing := false          # true：节奏断言只记 WARN（电池测试用）
 
 
 func test_playthrough(seconds: int, patched: bool, write_report: bool, seed: int = 12345) -> Dictionary:
@@ -765,7 +771,10 @@ func test_playthrough(seconds: int, patched: bool, write_report: bool, seed: int
 		if int(GS.generator["level"]) != gen_seen:
 			gen_seen = int(GS.generator["level"])
 			progressed = true
-		for pair in [["F1_boss", "boss_bloater_dead"], ["F2_boss", "boss_director_dead"], ["B1_boss", "boss_subject_zero_dead"], ["RADIO", "radio_fixed"]]:
+			if gen_seen == 3:
+				reached["GEN3"] = t
+				reached_pop["GEN3"] = GS.population
+		for pair in [["F1_boss", "boss_bloater_dead"], ["F2_boss", "boss_director_dead"], ["B1_boss", "boss_zero_dead"], ["RADIO", "radio_repaired"]]:
 			if GS.flags.has(pair[1]) and not reached.has(pair[0]):
 				reached[pair[0]] = t
 				reached_pop[pair[0]] = GS.population
@@ -796,7 +805,7 @@ func test_playthrough(seconds: int, patched: bool, write_report: bool, seed: int
 		if GS.stages.has("P6") and not reached.has("ENDING_SAVED"):
 			reached["ENDING_SAVED"] = t
 			roundtrip_check("seed %d 结局之后" % seed)
-			check(GS.stages.has("P6") and bool(GS.flags.get("ending_room_cleared", false)) and bool(GS.flags.get("radio_fixed", false)), "读档后结局标记丢失")
+			check(GS.stages.has("P6") and GS.ending_met(), "读档后结局条件丢失")
 		if GS.stages.has("P6") and t > float(reached["P6"]) + 30.0:
 			break
 		if OS.get_environment("DEBUG_EX") != "" and int(t * 2) % 40 == 0:
@@ -811,7 +820,8 @@ func test_playthrough(seconds: int, patched: bool, write_report: bool, seed: int
 		"max_stall": max_stall, "stall_at": stall_at, "trips": trips, "wipes": wipes, "end_t": t,
 		"lore": GS.lore_fragments.size(), "pop": GS.population, "gen": int(GS.generator["level"]),
 		"floors_saved": floor_saved.keys(), "weapons": GS.expedition["hero"]["weapons"].duplicate(), "armor": str(GS.expedition["hero"]["armor"]),
-		"team_level": int(GS.expedition["team_level"]), "fortified": GS.expedition["fortified"].duplicate()}
+		"team_level": int(GS.expedition["team_level"]), "fortified": GS.expedition["fortified"].duplicate(),
+		"battery": GS.res("battery"), "bag_battery": EX.bag("battery"), "crafted": GS.crafted.keys()}
 	res["own"] = pacing_own(reached)
 	print("playthrough seed %d %ds %s: stages=%s" % [seed, seconds, "[PATCHED]" if patched else "[official data]", str(reached)])
 	print("  pop=%d peak=%d gen=%d trips=%d wipes=%d lore=%d/15 weapons=%s armor=%s team_lv=%d stall=%.0fs@%.0f fortified=%s" % [GS.population, peak_pop, res["gen"], trips, wipes, res["lore"], str(res["weapons"]), res["armor"], res["team_level"], max_stall, stall_at, str(res["fortified"])])
@@ -833,8 +843,8 @@ func test_playthrough(seconds: int, patched: bool, write_report: bool, seed: int
 		if own != null and float(own) < pacing_threshold(pair[1], pair[2]):
 			problems.append("种子 %d：%s 自身时长 %.1f 分钟，低于下限 %.1f 分钟" % [seed, pair[0], float(own), pacing_threshold(pair[1], pair[2])])
 	for pr in problems:
-		if patched:
-			warns.append("[PATCHED] " + pr)
+		if patched or relax_pacing:
+			warns.append(("[PATCHED] " if patched else "[%s] " % bot_mode) + pr)
 		else:
 			fails.append(pr)
 	return res
@@ -946,11 +956,13 @@ func bot_equip(EX) -> void:
 		GS.equip_armor(best_a)
 	var slots := int(DB.table("team", {}).get("hero_weapon_slots", 3))
 	var ws: Array = hero["owned_weapons"].duplicate()
-	ws.sort_custom(func(a, b): return bot_dps(str(a)) > bot_dps(str(b)))
+	ws.sort_custom(func(a, b): return (1000.0 if bot_mode == "baton" and str(a) == "baton" else 0.0) + bot_dps(str(a)) > (1000.0 if bot_mode == "baton" and str(b) == "baton" else 0.0) + bot_dps(str(b)))
 	var want := []
 	for w in ws:
-		if str(w) == "fist" or str(w) == "baton":
+		if str(w) == "fist":
 			continue
+		if str(w) == "baton" and bot_mode != "baton" and bot_battery_spare() < 1.0:
+			continue   # 没有多余的电池就不带电击棍
 		if want.size() < slots:
 			want.append(str(w))
 	for w in hero["weapons"].duplicate():
@@ -970,6 +982,8 @@ func bot_next_gen_parts() -> float:
 	var lv := int(GS.generator["level"])
 	if lv < 1:
 		return 0.0
+	if lv >= 3:
+		return 0.0 if bool(GS.flags.get("radio_repaired", false)) else float(GS.radio_repair_cfg().get("cost", {}).get("parts", 0))
 	var row: Dictionary = GS.generator_level_row(lv + 1)
 	if row.is_empty():
 		return 0.0
@@ -982,7 +996,20 @@ func bot_saving_gen() -> bool:
 		return GS.stages.has("P3")
 	if lv == 2:
 		return bool(root.get_node("Expedition").room_state("b1_generator")["cleared"])
+	if lv >= 3:
+		return not bool(GS.flags.get("radio_repaired", false))
 	return false
+
+
+## 电池：基地 + 背包里的总数；发电机 Lv3 前要留出 Lv3 的电池花费（g-4 的测试模式 "baton" 不留）
+func bot_battery_reserve() -> float:
+	if bot_mode == "baton" or int(GS.generator["level"]) >= 3:
+		return 0.0
+	return float(GS.generator_level_row(3).get("cost", {}).get("battery", 0))
+
+
+func bot_battery_spare() -> float:
+	return GS.res("battery") + root.get_node("Expedition").bag("battery") - bot_battery_reserve()
 
 
 func bot_expedition(EX) -> void:
@@ -999,6 +1026,8 @@ func bot_expedition(EX) -> void:
 				var parts_cost := float(DB.row("crafting", c).get("cost", {}).get("parts", 0))
 				if GS.res("parts") - parts_cost < bot_next_gen_parts() or int(GS.generator["level"]) < 2:
 					continue
+			if c == "baton" and bot_battery_spare() < float(DB.row("crafting", "baton").get("cost", {}).get("battery", 0)):
+				continue   # 做电击棍要花电池：不能影响发电机 Lv3
 			if GS.can_craft(c):
 				GS.craft(c)
 		bot_equip(EX)
@@ -1017,9 +1046,10 @@ func bot_expedition(EX) -> void:
 		if GS.res("food") < need or GS.res("water") < need:
 			return
 		EX.set_plan_floor(deep)
+		EX.set_plan_start(bot_pick_start(EX))
 		# 1 楼：带 1 名队员（2 人走一步只耗 small）；更深的楼层敌人更强，带满
 		# 带 1 名队员：队伍 2 人走一步只耗 small；只有剩下首领要打时才带满（large 消耗）
-		EX.set_plan_members(EX.max_members(deep) if bot_only_bosses_left(EX) else 1)
+		EX.set_plan_members(EX.plan_max_members() if bot_only_bosses_left(EX) else 1)
 		EX.plan()["supplies"] = {}
 		var meds := mini(2 if deep == "f1" else 3, int(GS.res("meds")))   # 药品 1 个占 1 格
 		var ammo := 0
@@ -1028,12 +1058,14 @@ func bot_expedition(EX) -> void:
 		var ammo_slots := ceili(float(ammo) / float(EX.stack_size("ammo"))) if ammo > 0 else 0
 		var reserve := 0.0 if not GS.flags.has("boss_bloater_dead") else 10.0
 		var loot_slots := 4 if deep == "f1" else 2   # 留给战利品的格子
-		var supply_slots := maxi(2, EX.capacity() - meds - ammo_slots - loot_slots)
+		var bat := mini(4, int(GS.res("battery"))) if bot_mode == "baton" else 0   # 电击棍从背包里扣电池
+		var supply_slots := maxi(2, EX.capacity() - meds - ammo_slots - loot_slots - bat)
 		var per: int = EX.stack_size("food")
 		var each := mini(int(supply_slots * per / 2), int(minf(GS.res("food"), GS.res("water")) - reserve))
 		each = mini(each, 30 if deep == "f1" else 50)
 		EX.set_plan_supply("meds", meds)
 		EX.set_plan_supply("ammo", ammo)
+		EX.set_plan_supply("battery", bat)
 		EX.set_plan_supply("food", each)
 		EX.set_plan_supply("water", each)
 		EX.depart("f1")
@@ -1046,9 +1078,17 @@ func bot_expedition(EX) -> void:
 		var best := ""
 		var best_d := -1.0
 		for w in EX.hero_weapons():
-			if EX.can_attack(w) and bot_dps(w) > best_d:
+			if not EX.can_attack(w):
+				continue
+			var d := bot_dps(w)
+			if w == "baton":
+				if bot_mode == "baton":
+					d += 1000.0   # 永远优先电击棍
+				elif bot_battery_spare() < 0.2:
+					continue
+			if d > best_d:
 				best = w
-				best_d = bot_dps(w)
+				best_d = d
 		if best != "":
 			EX.attack(best)
 		return
@@ -1057,8 +1097,8 @@ func bot_expedition(EX) -> void:
 		var done := false
 		for i in chs.size():
 			var ch = chs[i]
-			if ch is Dictionary and ch.get("cost", {}).has("battery"):
-				continue   # 电池留给发电机 Lv3：消毒间选“硬冲过去”
+			if ch is Dictionary and ch.get("cost", {}).has("battery") and bot_battery_spare() < float(ch["cost"]["battery"]):
+				continue   # 电池不够留给发电机 Lv3：消毒间选“硬冲过去”
 			if EX.choose_room_event(i):
 				done = true
 				break
@@ -1112,6 +1152,29 @@ func bot_fortify_target(EX) -> String:
 		if not GS.is_fortified(id) and bool(EX.room_state(id)["cleared"]) and EX.floor_reachable(DB.room_floor(id)):
 			return id
 	return ""
+
+
+## 出发点：可选出发房间里，离最近目标（没清空的房间 / 值得回去拿的剩余物资）最近的一个
+func bot_pick_start(EX) -> String:
+	var goals := []
+	for r in bot_floor_rooms():
+		var id := str(r["id"])
+		if r.has("exit_to") or bool(r.get("base", false)) or not EX.is_open(id):
+			continue
+		if not EX.room_state(id)["cleared"] or bot_pile_useful(EX.room_state(id)["pile"]):
+			goals.append(id)
+	var best: String = EX.lobby_id()
+	var best_len := 99999
+	for o in EX.start_options():
+		var d := 99999
+		for g in goals:
+			var p := bot_path(EX, str(o), str(g))
+			if not p.is_empty():
+				d = mini(d, p.size())
+		if d < best_len or (d == best_len and str(o) != EX.lobby_id()):
+			best = str(o)
+			best_len = d
+	return best
 
 
 func bot_only_bosses_left(EX) -> bool:
@@ -1298,3 +1361,199 @@ func bot_leftover_room(EX) -> String:
 				best = str(rid)
 				best_len = p.size()
 	return best
+
+
+## ---------------- 阶段 3 修订：电池 / 无线电 / 结局 / 出发点 / 回血（全部读数据）----------------
+
+## 全游戏电池来源：地图房间 loot 与事件奖励里的 battery
+func battery_supply() -> float:
+	var total := 0.0
+	for f in ["f1", "f2", "b1"]:
+		for r in DB.map(f).get("rooms", []):
+			total += float(r.get("loot", {}).get("battery", 0))
+			if r.has("event"):
+				total += _event_battery(DB.row("events", str(r["event"])).get("effect", {}).get("loot", {}))
+	return total
+
+
+func _event_battery(loot) -> float:
+	return float(loot.get("battery", 0)) if loot is Dictionary else 0.0
+
+
+## 可选的电池用途：电击棍配方、事件里要电池的选项（每个事件只算一次）
+func battery_optional_uses() -> Dictionary:
+	var uses := {"baton_build": float(DB.row("crafting", "baton").get("cost", {}).get("battery", 0))}
+	for f in ["f1", "f2", "b1"]:
+		for r in DB.map(f).get("rooms", []):
+			if not r.has("event"):
+				continue
+			for ch in DB.row("events", str(r["event"])).get("choices", []):
+				if ch is Dictionary and ch.get("cost", {}).has("battery"):
+					uses["event_" + str(r["event"])] = float(ch["cost"]["battery"])
+	return uses
+
+
+func test_battery_data() -> void:
+	var supply := battery_supply()
+	var lv3 := float(GS.generator_level_row(3).get("cost", {}).get("battery", 0))
+	var uses := battery_optional_uses()
+	var need := lv3
+	for k in uses:
+		need += float(uses[k])
+	var drain := float(DB.row("weapons", "baton").get("uses", {}).get("battery", 0))
+	var spare := supply - need
+	print("battery data: supply=%s lv3=%s optional=%s -> spare for baton hits=%s (%d hits at %s each)" % [supply, lv3, str(uses), spare, int(spare / maxf(drain, 0.001)), drain])
+	check(supply >= need, "电池总量 %s 不够 发电机 Lv3 %s + 可选用途 %s" % [supply, lv3, str(uses)])
+	check(supply >= lv3, "电池总量不够发电机 Lv3")
+
+
+## g-4 的测试：永远用电击棍（每击 0.2 电池，来自 weapons.json）的玩家，发电机 Lv3 还造得出来吗？
+## 数据里没有写“电池用完电击棍怎么办”，也没有造电池的配方——这里只报告结果，不改代码。
+func test_baton_always() -> void:
+	bot_mode = "baton"
+	relax_pacing = true
+	var res := test_playthrough(7200, false, false, 12345)
+	bot_mode = ""
+	relax_pacing = false
+	var reached: Dictionary = res["reached"]
+	var ok := int(res["gen"]) >= 3
+	var md := "# 电击棍测试（永远用电击棍、不给 Lv3 留电池）\n\n种子 12345，生成：tests/run_tests.gd test_baton_always\n\n"
+	md += "- 发电机最终等级：%d（Lv3 时间：%s 分钟）\n- 是否到达结局：%s\n- 结束时基地电池 %s，背包电池 %s\n- 做过的配方：%s\n" % [int(res["gen"]), _fmt_min(reached, "GEN3"), "是" if reached.has("P6") else "否", str(res["battery"]), str(res["bag_battery"]), str(res["crafted"])]
+	md += "- 结论：%s\n" % ("Lv3 仍然能造（电击棍用完电池后这一把打不出伤害，其他武器顶上）" if ok else "**Lv3 造不出来**：电池被电击棍耗光，数据里没有“电池用完怎么办”，也没有补电池的办法")
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://tests/out"))
+	_write_text("res://tests/out/baton_always.md", md)
+	print("baton-always: gen=%d GEN3=%s ending=%s battery base=%s bag=%s" % [int(res["gen"]), _fmt_min(reached, "GEN3"), reached.has("P6"), str(res["battery"]), str(res["bag_battery"])])
+	check(ok, "永远用电击棍：发电机 Lv3 造不出来（电池被耗光；数据没定义电池用完的处理，也没有补电池的办法）——见 STAGE3.md 问题 1")
+
+
+func test_stage3_rules() -> void:
+	var EX = root.get_node("Expedition")
+	# 1) 无线电：花费和门槛来自 generator.json radio_repair
+	_setup_expedition()
+	var rr: Dictionary = GS.radio_repair_cfg()
+	check(not rr.is_empty(), "generator.json 没有 radio_repair")
+	var need_parts := float(rr.get("cost", {}).get("parts", 0))
+	GS.generator["level"] = 2
+	GS.resources["parts"] = need_parts + 2.0
+	GS.key_items["radio_part"] = 1
+	check(not GS.can_fix_radio(), "无线电：发电机 Lv2 不该能修（门槛来自 radio_repair.requires）")
+	GS.generator["level"] = 3
+	GS.resources["parts"] = need_parts - 1.0
+	check(not GS.can_fix_radio(), "无线电：零件不够不该能修")
+	GS.resources["parts"] = need_parts + 2.0
+	GS.key_items["radio_part"] = 0
+	check(not GS.can_fix_radio(), "无线电：没有无线电零件不该能修")
+	GS.key_items["radio_part"] = 1
+	check(GS.can_fix_radio() and GS.fix_radio(), "无线电：条件满足应能修")
+	check(is_equal_approx(GS.res("parts"), 2.0) and int(GS.key_items.get("radio_part", 0)) == 0, "无线电：零件和无线电零件都应被消耗（consumes）")
+	check(bool(GS.flags.get("radio_repaired", false)) and not GS.can_fix_radio(), "无线电：修好后标记 radio_repaired，且不能再修")
+	# 2) 结局：config.ending.requires = Zero 死 + 无线电修好，顺序不限
+	_setup_expedition()
+	check(GS.ending_requires().has("boss_zero_dead") and GS.ending_requires().has("radio_repaired"), "config.ending.requires 应含 boss_zero_dead / radio_repaired")
+	for s in ["P1", "P2", "P3", "P4", "P5"]:
+		if not GS.stages.has(s):
+			GS.stages.append(s)
+	GS.check_stages()
+	check(not GS.stages.has("P6"), "结局：什么都没做不该到 P6")
+	EX.depart("f1")
+	EX._on_cleared("b1_zero")
+	check(bool(GS.flags.get("boss_subject_zero_dead", false)) and bool(GS.flags.get("boss_zero_dead", false)), "击败零号：boss_subject_zero_dead 与 boss_zero_dead 都应设置")
+	CLOCK.step(1.0)
+	check(not GS.stages.has("P6"), "结局：只打死零号、没修无线电不该到 P6")
+	GS.flags["radio_repaired"] = true
+	CLOCK.step(1.0)
+	check(GS.stages.has("P6"), "结局：零号死 + 无线电修好应到 P6")
+	check(not GS.flags.has("ending_room_cleared"), "结局：不应再设 ending_room_cleared")
+	_setup_expedition()
+	for s in ["P1", "P2", "P3", "P4", "P5"]:
+		if not GS.stages.has(s):
+			GS.stages.append(s)
+	GS.flags["radio_repaired"] = true
+	GS.check_stages()
+	check(not GS.stages.has("P6"), "结局：先修无线电、零号还没死不该到 P6")
+	GS.set_boss_dead("subject_zero")
+	GS.check_stages()
+	check(GS.stages.has("P6"), "结局：先修无线电再打死零号也应到 P6")
+	# 旧存档：radio_fixed / ending_room_cleared / 只有 boss_subject_zero_dead
+	var sv: Dictionary = SAVE.build_save()
+	sv["game"]["flags"] = {"radio_fixed": true, "ending_room_cleared": true, "boss_subject_zero_dead": true} if sv.has("game") else {}
+	if sv.has("game"):
+		check(SAVE.apply_save(JSON.parse_string(JSON.stringify(sv))), "旧存档读档失败")
+		check(bool(GS.flags.get("radio_repaired", false)) and bool(GS.flags.get("boss_zero_dead", false)) and not GS.flags.has("radio_fixed") and not GS.flags.has("ending_room_cleared"), "旧存档标记迁移失败：%s" % str(GS.flags))
+	# 3) 数据：电池来源、销毁的物资、回血、6 化学品
+	var mon: Dictionary = {}
+	var inc: Dictionary = {}
+	var gh: Dictionary = {}
+	for r in DB.map("f2").get("rooms", []):
+		if r["id"] == "f2_monitor": mon = r
+		if r["id"] == "f2_greenhouse": gh = r
+	for r in DB.map("b1").get("rooms", []):
+		if r["id"] == "b1_incinerator": inc = r
+	check(int(mon.get("loot", {}).get("battery", 0)) == 3 and int(inc.get("loot", {}).get("battery", 0)) == 2 and int(gh.get("loot", {}).get("meds", 0)) == 3, "新增战利品应来自数据：监控室电池 3、焚化间电池 2、温室药品 3")
+	_setup_expedition()
+	EX.depart("f1")
+	EX._on_cleared("f2_greenhouse")
+	check(is_equal_approx(float(EX.room_state("f2_greenhouse")["pile"].get("meds", 0)), float(gh["loot"]["meds"])), "温室清空后地上应有数据里的药品")
+	EX._on_cleared("b1_incinerator")
+	check(is_equal_approx(float(EX.room_state("b1_incinerator")["pile"].get("battery", 0)), float(inc["loot"]["battery"])) and GS.has_item("radio_part"), "焚化间：电池进地上，无线电零件进关键道具")
+	_setup_expedition()
+	var tc: Dictionary = DB.table("team", {})
+	GS.expedition["hero"]["hp"] = 1.0
+	GS.do_tick()
+	check(is_equal_approx(float(GS.expedition["hero"]["hp"]), minf(1.0 + float(tc.get("hero_base_regen_per_tick", 0)), EX.hero_max_hp())), "主角基地回血应读 team.hero_base_regen_per_tick（%s）" % str(tc.get("hero_base_regen_per_tick")))
+	var ros: Array = EX.roster()
+	if not ros.is_empty():
+		ros[0]["hp"] = 1.0
+		GS.do_tick()
+		check(is_equal_approx(float(EX.roster()[0]["hp"]), minf(1.0 + float(tc.get("member_base_regen_per_tick", 0)), float(EX.roster()[0]["max_hp"]))), "队员基地回血应读 team.member_base_regen_per_tick（%s）" % str(tc.get("member_base_regen_per_tick")))
+	var cc: Dictionary = DB.row("crafting", "shotgun").get("cost", {})
+	_setup_expedition()
+	GS.expedition["fortified"].append("b1_armory")
+	GS.buildings["workbench"] = 1
+	for id in ["shotgun", "team_lv3"]:
+		var cost: Dictionary = DB.row("crafting", id).get("cost", {})
+		for k in cost:
+			GS.resources[k] = float(cost[k])
+		check(GS.can_craft(id), "%s 应能按数据花费制作（化学品 %s）" % [id, str(cost.get("chem"))])
+		GS.resources["chem"] = float(cost["chem"]) - 1.0
+		check(not GS.can_craft(id), "%s 化学品差 1 不该能制作" % id)
+	check(int(cc.get("chem", 0)) == 6, "数据：霰弹枪化学品应为 6（策划确认）")
+	# 4) 出发点
+	_setup_expedition()
+	GS.key_items["card_blue"] = 1
+	GS.resources["scrap"] = 50.0
+	check(EX.start_options() == [EX.lobby_id()], "出发点：开局只能从大厅出发，实际 %s" % str(EX.start_options()))
+	check(not EX.set_plan_start("f2_stairs"), "出发点：没清空的楼梯房间不能选")
+	var lobby_food_before: float = GS.res("food")
+	EX.set_plan_supply("food", 4)
+	EX.set_plan_supply("water", 4)
+	EX.set_plan_members(1)
+	check(EX.depart("f1") and str(GS.expedition["room"]) == EX.lobby_id(), "出发点：默认从大厅出发")
+	var lobby_cost: float = lobby_food_before - GS.res("food")
+	EX.go_home("测试")
+	for id in ["f1_stairs", "f2_stairs"]:
+		EX.room_state(id)["visited"] = true
+		EX.room_state(id)["cleared"] = true
+	var opts: Array = EX.start_options()
+	check(opts.has("f1_stairs") and opts.has("f2_stairs") and opts.has(EX.lobby_id()) and not opts.has("f2_elevator"), "出发点：清空的楼梯房间应出现在选项里：%s" % str(opts))
+	check(EX.set_plan_start("f2_stairs"), "出发点：应能选 f2_stairs")
+	EX.set_plan_members(3)
+	check(int(EX.plan()["members"]) == mini(3, EX.available_members()), "出发点：队员上限按出发楼层（f2）= %d" % EX.max_members("f2"))
+	EX.set_plan_supply("food", 4)
+	EX.set_plan_supply("water", 4)
+	var f2_before: float = GS.res("food")
+	check(EX.depart("f1"), "出发点：应能从 f2_stairs 出发")
+	check(str(GS.expedition["room"]) == "f2_stairs" and str(GS.expedition["floor"]) == "f2", "出发点：应落在 2 楼楼梯间")
+	check(is_equal_approx(f2_before - GS.res("food"), lobby_cost), "出发点：补给花费应与从大厅出发相同（%s vs %s）" % [f2_before - GS.res("food"), lobby_cost])
+	roundtrip_check("从 2 楼出发后")
+	check(str(GS.expedition["plan"]["start"]) == "f2_stairs" and str(GS.expedition["floor"]) == "f2", "出发点：存档往返后 plan.start / floor 应保留")
+	# 从 2 楼走回大厅要经过 f1
+	check(EX.path_home().size() >= 2, "出发点：从 2 楼回家的路径应跨楼层")
+	EX.go_home("测试")
+	GS.expedition["plan"]["start"] = "b1_elevator"
+	check(EX.plan_start() == EX.lobby_id(), "出发点：选择失效（没清空）时退回大厅")
+	var old: Dictionary = SAVE.build_save()
+	if old.has("game") and old["game"].has("expedition") and old["game"]["expedition"].has("plan"):
+		old["game"]["expedition"]["plan"].erase("start")
+		check(SAVE.apply_save(JSON.parse_string(JSON.stringify(old))) and str(GS.expedition["plan"].get("start", "x")) == "", "旧存档没有 plan.start 应能读，缺省为大厅")
+	print("stage3 rules: done")

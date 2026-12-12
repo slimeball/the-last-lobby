@@ -95,7 +95,7 @@ func default_expedition() -> Dictionary:
 		"team_level": 1,
 		"combat": {},
 		"pending_event": "",
-		"plan": {"members": 0, "supplies": {}},
+		"plan": {"members": 0, "supplies": {}, "start": ""},
 		"hero": {
 			"hp": armor_max_hp("clothes"),
 			"armor": "clothes",
@@ -173,6 +173,9 @@ func from_dict(d: Dictionary) -> void:
 	var ex: Dictionary = d.get("expedition", {})
 	for k in ex:
 		expedition[k] = ex[k]
+	if not expedition["plan"].has("start"):
+		expedition["plan"]["start"] = ""   # 旧存档
+	_migrate_flags()
 	expedition["backpack_slots"] = int(expedition["backpack_slots"])
 	expedition["team_level"] = int(expedition["team_level"])
 	if expedition.get("roster", []) is Array and expedition.get("team", []) is Array:
@@ -1125,19 +1128,69 @@ func check_stages() -> void:
 	_try_stage("P3", population >= int(tu.get("population", 5)) and has_item(str(tu.get("item", "crowbar"))))
 	_try_stage("P4", has_item("card_blue"))
 	_try_stage("P5", has_item("card_red") and int(generator["level"]) >= 2)
-	_try_stage("P6", bool(flags.get("ending_room_cleared", false)) and bool(flags.get("radio_fixed", false)))
+	_try_stage("P6", ending_met())
 
 
-## 无线电：发电机 Lv3 解锁（generator.levels[].unlocks 含 radio）后，用无线电零件（关键道具）修好。
-## 数据里没有修理花费，按“只需零件”处理（见 STAGE3.md 待确认）。
+## 结局条件：config.ending.requires 里列出的 flag 都为真（缺省值只在配置缺失时用）
+func ending_requires() -> Array:
+	var e = DataDB.cfg("ending", {"requires": ["boss_zero_dead", "radio_repaired"]})
+	return e.get("requires", []) if e is Dictionary else []
+
+
+func ending_met() -> bool:
+	var req := ending_requires()
+	if req.is_empty():
+		return false
+	for f in req:
+		if not bool(flags.get(str(f), false)):
+			return false
+	return true
+
+
+## 首领死亡标记：boss_<敌人 id>_dead。config.ending.requires 里写的名字（如 boss_zero_dead）
+## 与敌人 id（subject_zero）以“_zero”结尾对应时，同时设这个名字。
+func set_boss_dead(enemy_id: String) -> void:
+	flags["boss_" + enemy_id + "_dead"] = true
+	for f in ending_requires():
+		var tok := str(f)
+		if tok.begins_with("boss_") and tok.ends_with("_dead"):
+			var key := tok.substr(5, tok.length() - 10)
+			if key == enemy_id or enemy_id.ends_with("_" + key):
+				flags[tok] = true
+
+
+## 旧存档：radio_fixed → radio_repaired；已有 boss_*_dead 补上结局条件用的名字
+func _migrate_flags() -> void:
+	if bool(flags.get("radio_fixed", false)):
+		flags["radio_repaired"] = true
+		flags.erase("radio_fixed")
+	flags.erase("ending_room_cleared")
+	for k in flags.keys():
+		var s := str(k)
+		if s.begins_with("boss_") and s.ends_with("_dead") and bool(flags[k]):
+			set_boss_dead(s.substr(5, s.length() - 10))
+
+
+## 无线电修理：花费和门槛来自 generator.json 的 radio_repair（cost / requires / consumes）
+func radio_repair_cfg() -> Dictionary:
+	var r = DataDB.generator_table().get("radio_repair", {})
+	return r if r is Dictionary else {}
+
+
 func can_fix_radio() -> bool:
-	return bool(flags.get("unlock_radio", false)) and has_item("radio_part") and not bool(flags.get("radio_fixed", false))
+	var rr := radio_repair_cfg()
+	if rr.is_empty() or bool(flags.get("radio_repaired", false)):
+		return false
+	return cond_met(rr.get("requires", {})) and can_afford(rr.get("cost", {}))
 
 
 func fix_radio() -> bool:
 	if not can_fix_radio():
 		return false
-	flags["radio_fixed"] = true
+	var rr := radio_repair_cfg()
+	if bool(rr.get("consumes", true)):
+		spend(rr.get("cost", {}))
+	flags["radio_repaired"] = true
 	add_log("你把无线电零件装了回去，喇叭里传出沙沙的杂音。")
 	AssetDB.play_sfx("radio_static")
 	check_stages()

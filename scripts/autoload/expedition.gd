@@ -167,12 +167,60 @@ func deepest_reachable_floor() -> String:
 
 func plan() -> Dictionary:
 	if not ex().has("plan"):
-		ex()["plan"] = {"members": 0, "supplies": {}}
+		ex()["plan"] = {"members": 0, "supplies": {}, "start": ""}
 	return ex()["plan"]
 
 
+## ---- 出发点（config.expedition_start）：大厅，或任何楼梯 / 电梯房间已清空的楼层入口 ----
+func lobby_id() -> String:
+	return str(DataDB.map("f1").get("entry", ""))
+
+
+## 可选的出发房间：config.expedition_start.entries 里写房间 id 的直接算；
+## "stair_or_elevator_room_cleared" = 所有已清空、带 exit_to 的房间。没有配置时只能从大厅出发。
+func start_options() -> Array:
+	var out := [lobby_id()]
+	var es = DataDB.cfg("expedition_start", {"entries": []})
+	if not (es is Dictionary):
+		return out
+	for e in es.get("entries", []):
+		var token := str(e)
+		if token == "stair_or_elevator_room_cleared":
+			for f in STAGE_FLOORS:
+				for r in DataDB.map(f).get("rooms", []):
+					var id := str(r["id"])
+					if r.has("exit_to") and not bool(r.get("base", false)) and room_state(id)["cleared"] and floor_reachable(f) and not out.has(id):
+						out.append(id)
+		elif not DataDB.room_floor(token) == "" and not out.has(token) and room_state(token)["cleared"]:
+			out.append(token)
+	return out
+
+
+## 当前选择的出发点；选择不再有效（例如读到旧档）时退回大厅
+func plan_start() -> String:
+	var s := str(plan().get("start", ""))
+	return s if s != "" and start_options().has(s) else lobby_id()
+
+
+func set_plan_start(id: String) -> bool:
+	if not start_options().has(id):
+		return false
+	plan()["start"] = id
+	set_plan_members(int(plan()["members"]))
+	return true
+
+
+## 队员上限按目标楼层和出发楼层里较大的算
+func plan_max_members() -> int:
+	return maxi(max_members(plan_floor()), max_members(DataDB.room_floor(plan_start())))
+
+
+func member_cap() -> int:
+	return mini(plan_max_members(), available_members())
+
+
 func set_plan_members(n: int) -> void:
-	plan()["members"] = clampi(n, 0, mini(max_members(plan_floor()), available_members()))
+	plan()["members"] = clampi(n, 0, member_cap())
 
 
 func set_plan_supply(res_id: String, n: int) -> void:
@@ -254,7 +302,7 @@ func bag_spend(cost: Dictionary) -> bool:
 func can_depart() -> bool:
 	var p := plan()
 	return GameState.expedition_unlocked() and not active() and not in_combat() \
-		and int(p["members"]) <= mini(max_members(plan_floor()), available_members()) \
+		and int(p["members"]) <= member_cap() \
 		and GameState.can_afford(p["supplies"]) and slots_of(p["supplies"]) <= capacity() \
 		and float(ex()["hero"]["hp"]) > 0.0
 
@@ -284,13 +332,16 @@ func depart(floor_id: String = "f1") -> bool:
 		m["max_hp"] = member_hp_max()
 		m["hp"] = minf(float(m["hp"]), member_hp_max())
 		team.append(m)
-	ex()["floor"] = floor_id
-	var entry := str(DataDB.map(floor_id).get("entry", ""))
+	var entry := plan_start()   # floor_id 参数只为兼容旧调用；出发点以 plan.start 为准
+	ex()["floor"] = DataDB.room_floor(entry)
 	ex()["room"] = entry
 	var st := room_state(entry)
 	st["visited"] = true
 	st["cleared"] = true
-	GameState.add_log("你撕开封条，带着 %d 名队员走出大厅（目标：%s）。" % [team.size(), str(DataDB.map(plan_floor()).get("name", plan_floor()))])
+	if entry == lobby_id():
+		GameState.add_log("你撕开封条，带着 %d 名队员走出大厅（目标：%s）。" % [team.size(), str(DataDB.map(plan_floor()).get("name", plan_floor()))])
+	else:
+		GameState.add_log("你们从%s出发，一共 %d 名队员。" % [str(room(entry).get("name", entry)), team.size()])
 	AssetDB.play_music("explore")
 	return true
 
@@ -568,9 +619,7 @@ func _on_cleared(id: String) -> void:
 	st["cleared"] = true
 	if bool(r.get("boss", false)):
 		for e in r.get("enemies", []):
-			GameState.flags["boss_" + str(e) + "_dead"] = true
-	if bool(r.get("ending", false)):
-		GameState.flags["ending_room_cleared"] = true
+			GameState.set_boss_dead(str(e))
 	if not bool(st["looted"]):
 		st["looted"] = true
 		if r.has("lore"):
@@ -702,7 +751,8 @@ func return_from_safe_room() -> bool:
 func path_home() -> Array:
 	var start := str(ex().get("room", ""))
 	var goal := str(DataDB.map("f1").get("entry", ""))   # 大厅；跨楼层沿楼梯 / 电梯走回去
-	return find_path(start, goal, true)
+	var p := find_path(start, goal, true)
+	return p if not p.is_empty() else find_path(start, goal, false)   # 从深层出发时没走过的楼层也能回
 
 
 func find_path(start: String, goal: String, visited_only: bool) -> Array:

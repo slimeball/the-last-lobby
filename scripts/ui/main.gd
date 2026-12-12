@@ -300,7 +300,7 @@ func _build_lobby(p: VBoxContainer) -> void:
 	p.add_child(btn_refuel)
 	btn_gen_up = _button("升级发电机", func(): GameState.upgrade_generator())
 	p.add_child(btn_gen_up)
-	btn_radio = _button("修理无线电（无线电零件）", func(): GameState.fix_radio())
+	btn_radio = _button("修理无线电", func(): GameState.fix_radio())
 	p.add_child(btn_radio)
 	build_header = _label("建造", C_DIM)
 	p.add_child(build_header)
@@ -383,7 +383,7 @@ func _ex_structure_key() -> String:
 	return JSON.stringify([ex.get("active"), ex.get("room"), Expedition.in_combat(), c.get("enemies", []).size(),
 		ex.get("pending_event"), Expedition.pile().keys(), ex.get("team", []).size(), ex["hero"]["owned_weapons"],
 		ex["hero"]["weapons"], ex["hero"]["owned_armors"], GameState.lore_fragments.size(), GameState.stages.has("P3"),
-		ex.get("fortified", []), GameState.population, ex.get("floor"), Expedition.deepest_reachable_floor(), _map_floor])
+		ex.get("fortified", []), GameState.population, ex.get("floor"), Expedition.deepest_reachable_floor(), _map_floor, Expedition.start_options(), Expedition.plan_start()])
 
 
 func _upd(node: Control, f: Callable) -> void:
@@ -502,10 +502,23 @@ func _build_prepare(p: VBoxContainer) -> void:
 			var fid: String = fl
 			frow.add_child(_small_btn(str(DataDB.map(fid).get("name", fid)), func(): Expedition.set_plan_floor(fid)))
 	p.add_child(frow)
+	# 出发点：大厅，或任何楼梯 / 电梯房间已清空的楼层
+	var srow := HBoxContainer.new()
+	var sl := _label("")
+	sl.custom_minimum_size = Vector2(170, 0)
+	_upd(sl, func(l): l.text = "出发点：%s" % str(Expedition.room(Expedition.plan_start()).get("name", "")))
+	srow.add_child(sl)
+	for sid in Expedition.start_options():
+		var rid: String = sid
+		var nm := "大厅" if rid == Expedition.lobby_id() else str(Expedition.room(rid).get("name", rid))
+		var sb := _small_btn(nm, func(): Expedition.set_plan_start(rid))
+		_upd(sb, func(b): b.disabled = Expedition.plan_start() == rid)
+		srow.add_child(sb)
+	p.add_child(srow)
 	var mrow := HBoxContainer.new()
 	var ml := _label("")
 	ml.custom_minimum_size = Vector2(170, 0)
-	_upd(ml, func(l): l.text = "队员 %d（最多 %d，基地可用 %d）" % [int(Expedition.plan()["members"]), Expedition.max_members(Expedition.plan_floor()), Expedition.available_members()])
+	_upd(ml, func(l): l.text = "队员 %d（最多 %d，基地可用 %d）" % [int(Expedition.plan()["members"]), Expedition.plan_max_members(), Expedition.available_members()])
 	mrow.add_child(ml)
 	mrow.add_child(_small_btn(" - ", func(): Expedition.set_plan_members(int(Expedition.plan()["members"]) - 1)))
 	mrow.add_child(_small_btn(" + ", func(): Expedition.set_plan_members(int(Expedition.plan()["members"]) + 1)))
@@ -725,7 +738,9 @@ func _refresh() -> void:
 	btn_gen_up.visible = lvl >= 1 and not nxt.is_empty() and gs.cond_met(nxt.get("requires", {}))
 	btn_gen_up.text = "升级发电机到 Lv%d（%s）" % [lvl + 1, gs.format_cost(nxt.get("cost", {}))]
 	btn_gen_up.disabled = not gs.can_upgrade_generator()
-	btn_radio.visible = bool(gs.flags.get("unlock_radio", false)) and not bool(gs.flags.get("radio_fixed", false))
+	var rr := gs.radio_repair_cfg()
+	btn_radio.visible = int(gs.generator["level"]) >= 3 and not bool(gs.flags.get("radio_repaired", false))
+	btn_radio.text = "修理无线电（%s）" % gs.format_cost(rr.get("cost", {}))
 	btn_radio.disabled = not gs.can_fix_radio()
 	btn_radio.tooltip_text = "" if gs.has_item("radio_part") else "需要无线电零件（地下室焚化间）"
 	# 结局：P6 到达且还没点“继续”

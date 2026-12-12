@@ -116,7 +116,10 @@
       ],
       "weapon": "baton",
       "lore": 6,
-      "fortify": true
+      "fortify": true,
+      "loot": {
+        "battery": 3
+      }
     },
     {
       "id": "f2_greenhouse",
@@ -127,7 +130,8 @@
       ],
       "safe_room": true,
       "loot": {
-        "food": 20
+        "food": 20,
+        "meds": 3
       },
       "fortify": true
     },

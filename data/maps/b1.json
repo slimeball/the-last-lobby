@@ -80,7 +80,8 @@
         "freezer"
       ],
       "loot": {
-        "radio_part": 1
+        "radio_part": 1,
+        "battery": 2
       }
     },
     {

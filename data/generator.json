@@ -51,5 +51,15 @@
         "radio"
       ]
     }
-  ]
+  ],
+  "radio_repair": {
+    "cost": {
+      "parts": 10,
+      "radio_part": 1
+    },
+    "requires": {
+      "generator_level": 3
+    },
+    "consumes": true
+  }
 }

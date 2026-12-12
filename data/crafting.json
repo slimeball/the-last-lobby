@@ -45,7 +45,7 @@
     "name": "霰弹枪",
     "cost": {
       "parts": 20,
-      "chem": 10
+      "chem": 6
     },
     "requires_fortified": "b1_armory",
     "gives_weapon": "shotgun",
@@ -101,7 +101,7 @@
     "name": "队员武装 Lv3",
     "cost": {
       "parts": 20,
-      "chem": 10
+      "chem": 6
     },
     "requires_fortified": "b1_armory",
     "effect": {
