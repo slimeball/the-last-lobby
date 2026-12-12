@@ -1,14 +1,32 @@
 {
   "data": "official",
-  "max_stall_seconds": 85,
-  "p3_to_f1_boss_minutes": 5.85,
-  "p3_to_f1_clear_min_minutes": 8,
-  "p3_to_f1_clear_minutes": 8.11,
-  "p3_to_f1_clear_ok": true,
-  "peak_population": 6,
+  "final_population": 7,
+  "lore": 15,
+  "max_stall_seconds": 554.5,
+  "min_minutes": {
+    "B1": 11,
+    "F1": 8,
+    "F2": 11
+  },
+  "own_minutes": {
+    "B1": 21.77,
+    "F1": 8.11,
+    "F2": 13.28
+  },
+  "peak_population": 8,
   "seed": 12345,
-  "sim_seconds": 3600,
+  "sim_seconds": 7200,
   "stages": {
+    "B1_boss": {
+      "minutes": 57.69,
+      "population": 7,
+      "seconds": 3461.5
+    },
+    "B1_clear": {
+      "minutes": 57.69,
+      "population": 7,
+      "seconds": 3461.5
+    },
     "F1_boss": {
       "minutes": 20.38,
       "population": 5,
@@ -18,6 +36,16 @@
       "minutes": 22.64,
       "population": 6,
       "seconds": 1358.5
+    },
+    "F2_boss": {
+      "minutes": 34.68,
+      "population": 6,
+      "seconds": 2081
+    },
+    "F2_clear": {
+      "minutes": 35.92,
+      "population": 6,
+      "seconds": 2155.5
     },
     "P1": {
       "minutes": 1.51,
@@ -33,8 +61,29 @@
       "minutes": 14.53,
       "population": 5,
       "seconds": 872
+    },
+    "P4": {
+      "minutes": 20.38,
+      "population": 5,
+      "seconds": 1223
+    },
+    "P5": {
+      "minutes": 34.68,
+      "population": 6,
+      "seconds": 2081
+    },
+    "P6": {
+      "minutes": 57.69,
+      "population": 7,
+      "seconds": 3461.5
+    },
+    "RADIO": {
+      "minutes": 47.4,
+      "population": 5,
+      "seconds": 2844
     }
   },
-  "trips": 3,
+  "stall_started_at": 2906.5,
+  "trips": 10,
   "wipes": 0
 }
