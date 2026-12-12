@@ -715,6 +715,7 @@ func test_search_duration() -> void:
 ## ---------------- 阶段 3：脚本玩家打到结局 ----------------
 const BOT_FLOORS := ["f1", "f2", "b1"]
 const BOT_CRAFTS := ["pipe", "axe", "baton", "backpack", "riot_vest", "team_lv2", "hazmat", "shotgun", "team_lv3"]
+var bot_t := 0.0                   # 脚本玩家看到的当前时间
 var bot_mode := ""                 # "baton"：永远用电击棍、不给发电机 Lv3 留电池（g-4 的电池测试）
 var relax_pacing := false          # true：节奏断言只记 WARN（电池测试用）
 
@@ -741,10 +742,13 @@ func test_playthrough(seconds: int, patched: bool, write_report: bool, seed: int
 	var saved_combat := false
 	var floor_saved := {}
 	var gen_seen := 0
-	var cb := func(won): if not won: wipes += 1
+	var dbg_chem := 0.0
+	var wipe_box := [0]   # lambda 按值捕获局部变量，计数要放进数组里
+	var cb := func(won): if not won: wipe_box[0] += 1
 	EX.combat_ended.connect(cb)
 	var fail_before := fails.size()
 	while t < seconds:
+		bot_t = t
 		bot_step()
 		if GS.stages.has("P3") and not GS.stages.has("P6"):
 			var was_active: bool = EX.active()
@@ -812,9 +816,20 @@ func test_playthrough(seconds: int, patched: bool, write_report: bool, seed: int
 			var rng := OS.get_environment("DEBUG_EX").split("-")
 			if rng.size() == 2 and t >= float(rng[0]) and t <= float(rng[1]):
 				print("  [dbg t=%.0f] active=%s combat=%s room=%s hp=%s/%s goal=%s bag=%s gen=%s scrap=%d parts=%d chem=%d bat=%d food=%d water=%d ammo=%d meds=%d crafted=%s tl=%d tgt=%s left=%s" % [t, EX.active(), EX.in_combat(), GS.expedition["room"], GS.expedition["hero"]["hp"], EX.hero_max_hp(), bot_has_goal(EX), EX.backpack(), GS.generator["level"], GS.res("scrap"), GS.res("parts"), GS.res("chem"), GS.res("battery"), GS.res("food"), GS.res("water"), GS.res("ammo"), GS.res("meds"), GS.crafted.keys(), int(GS.expedition["team_level"]), bot_next_room(EX, true) if EX.active() else "", bot_leftover_room(EX) if EX.active() else ""])
+		if OS.get_environment("DEBUG_CHEM") != "" and abs(GS.res("chem") + EX.bag("chem") - dbg_chem) > 0.01:
+			dbg_chem = GS.res("chem") + EX.bag("chem")
+			print("  [chem t=%.0f] base=%s bag=%s room=%s crafted=%s" % [t, GS.res("chem"), EX.bag("chem"), GS.expedition["room"], GS.crafted.keys()])
+		if OS.get_environment("DEBUG_ROOMS") != "" and int(t * 2) % 2000 == 0 and t > 1000:
+			var rs := []
+			for f in ["f2", "b1"]:
+				for rid in GS.expedition["maps"].get(f, {}):
+					var stt: Dictionary = GS.expedition["maps"][f][rid]
+					rs.append("%s:%s%s%s" % [rid, "C" if stt["cleared"] else "-", "V" if stt["visited"] else "-", str(stt["pile"]) if not stt["pile"].is_empty() else ""])
+			print("  [rooms t=%.0f] %s" % [t, " ".join(rs)])
 		if fails.size() > fail_before + 10:
 			break
 	EX.combat_ended.disconnect(cb)
+	wipes = int(wipe_box[0])
 	reached.erase("ENDING_SAVED")
 	var res := {"seed": seed, "seconds": seconds, "reached": reached, "reached_pop": reached_pop, "peak_pop": peak_pop,
 		"max_stall": max_stall, "stall_at": stall_at, "trips": trips, "wipes": wipes, "end_t": t,
@@ -1051,7 +1066,7 @@ func bot_expedition(EX) -> void:
 		# 带 1 名队员：队伍 2 人走一步只耗 small；只有剩下首领要打时才带满（large 消耗）
 		EX.set_plan_members(EX.plan_max_members() if bot_only_bosses_left(EX) else 1)
 		EX.plan()["supplies"] = {}
-		var meds := mini(2 if deep == "f1" else 3, int(GS.res("meds")))   # 药品 1 个占 1 格
+		var meds := mini(2, int(GS.res("meds")))   # 药品 1 个占 1 格
 		var ammo := 0
 		if bot_uses_ammo():
 			ammo = mini(30, int(GS.res("ammo")))
@@ -1220,7 +1235,19 @@ func bot_escape_path(EX) -> Array:
 	return best
 
 
+## 装备到位了
 func bot_boss_ready(id: String) -> bool:
+	return bot_gear_ready(id)
+
+
+func bot_bag_has_loot(EX) -> bool:
+	for k in EX.backpack():
+		if not (str(k) in ["food", "water", "meds", "ammo", "battery"]) and float(EX.backpack()[k]) > 0.0:
+			return true
+	return false
+
+
+func bot_gear_ready(id: String) -> bool:
 	var hero: Dictionary = GS.expedition["hero"]
 	var EX = root.get_node("Expedition")
 	match DB.room_floor(id):
@@ -1251,7 +1278,8 @@ func bot_next_room(EX, allow_boss: bool) -> String:
 		if p.size() < best_len:
 			best = id
 			best_len = p.size()
-	if boss != "" and allow_boss and (best == "" or bot_boss_ready(boss)):
+	# 装备没到位、背包里又带着战利品：先回基地卸货、做装备，别带着战利品去送死（全灭会丢背包）
+	if boss != "" and allow_boss and (bot_boss_ready(boss) or (best == "" and not bot_bag_has_loot(EX))):
 		if float(GS.expedition["hero"]["hp"]) >= EX.hero_max_hp() * (0.9 if DB.room_floor(boss) == "b1" else 0.7):
 			return boss
 	return best
@@ -1290,11 +1318,17 @@ func bot_has_goal(EX) -> bool:
 		var id := str(r["id"])
 		if r.has("exit_to") or bool(r.get("base", false)):
 			continue
-		if not EX.room_state(id)["cleared"] and EX.is_open(id):
+		if not EX.room_state(id)["cleared"] and EX.is_open(id) and not bool(r.get("boss", false)):
 			return true
 		if bot_pile_useful(EX.room_state(id)["pile"]):
 			return true
-	return bot_fortify_target(EX) != ""
+	if bot_fortify_target(EX) != "":
+		return true
+	for r in bot_floor_rooms():
+		var id2 := str(r["id"])
+		if bool(r.get("boss", false)) and not EX.room_state(id2)["cleared"] and EX.is_open(id2):
+			return true
+	return false
 
 
 ## 还没清空、锁着的房间里，crafted_any / crafted_all 要求但还没做过的配方
@@ -1419,11 +1453,13 @@ func test_baton_always() -> void:
 	var ok := int(res["gen"]) >= 3
 	var md := "# 电击棍测试（永远用电击棍、不给 Lv3 留电池）\n\n种子 12345，生成：tests/run_tests.gd test_baton_always\n\n"
 	md += "- 发电机最终等级：%d（Lv3 时间：%s 分钟）\n- 是否到达结局：%s\n- 结束时基地电池 %s，背包电池 %s\n- 做过的配方：%s\n" % [int(res["gen"]), _fmt_min(reached, "GEN3"), "是" if reached.has("P6") else "否", str(res["battery"]), str(res["bag_battery"]), str(res["crafted"])]
-	md += "- 结论：%s\n" % ("Lv3 仍然能造（电击棍用完电池后这一把打不出伤害，其他武器顶上）" if ok else "**Lv3 造不出来**：电池被电击棍耗光，数据里没有“电池用完怎么办”，也没有补电池的办法")
+	var drain := float(DB.row("weapons", "baton").get("uses", {}).get("battery", 0))
+	md += "- weapons.json 里电击棍每击耗电池：%s\n" % str(drain)
+	md += "- 结论：%s\n" % ("Lv3 仍然能造" if ok else "**Lv3 造不出来**：电池被电击棍耗光（数据没定义电池用完怎么办，也没有补电池的办法）")
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://tests/out"))
 	_write_text("res://tests/out/baton_always.md", md)
 	print("baton-always: gen=%d GEN3=%s ending=%s battery base=%s bag=%s" % [int(res["gen"]), _fmt_min(reached, "GEN3"), reached.has("P6"), str(res["battery"]), str(res["bag_battery"])])
-	check(ok, "永远用电击棍：发电机 Lv3 造不出来（电池被耗光；数据没定义电池用完的处理，也没有补电池的办法）——见 STAGE3.md 问题 1")
+	check(ok, "永远用电击棍：发电机 Lv3 造不出来（见 tests/out/baton_always.md）")
 
 
 func test_stage3_rules() -> void:

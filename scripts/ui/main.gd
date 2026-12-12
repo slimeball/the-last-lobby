@@ -506,11 +506,11 @@ func _build_prepare(p: VBoxContainer) -> void:
 	var srow := HBoxContainer.new()
 	var sl := _label("")
 	sl.custom_minimum_size = Vector2(170, 0)
-	_upd(sl, func(l): l.text = "出发点：%s" % str(Expedition.room(Expedition.plan_start()).get("name", "")))
+	_upd(sl, func(l): l.text = "出发点：%s" % ("大厅" if Expedition.plan_start() == Expedition.lobby_id() else str(Expedition.room(Expedition.plan_start()).get("name", ""))))
 	srow.add_child(sl)
 	for sid in Expedition.start_options():
 		var rid: String = sid
-		var nm := "大厅" if rid == Expedition.lobby_id() else str(Expedition.room(rid).get("name", rid))
+		var nm := "大厅" if rid == Expedition.lobby_id() else "%s·%s" % [str(DataDB.map(DataDB.room_floor(rid)).get("name", "")), str(Expedition.room(rid).get("name", rid))]
 		var sb := _small_btn(nm, func(): Expedition.set_plan_start(rid))
 		_upd(sb, func(b): b.disabled = Expedition.plan_start() == rid)
 		srow.add_child(sb)

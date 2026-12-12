@@ -75,3 +75,14 @@
 - lore.ending.text / lore.ending.teaser：结局面板文本。
 - config.pacing.f2_min_minutes / b1_min_minutes：2F 自身（1F 清空 → 2F 清空）、B1 自身（2F 清空 → B1 清空）的下限，单位分钟。max_stall_seconds：P3 之后到结局之前，两次“进展”（清空新房间、击败首领、发电机升级、修好无线电）之间的最长间隔。
 
+
+
+## 阶段 3 修订（策划回复后）
+- generator.json radio_repair: {cost, requires, consumes}：修无线电的花费 / 门槛 / 是否消耗。cost 里的 radio_part 是关键道具（key_items）。修好设 flags.radio_repaired。
+- config.ending.requires: [flag...]：这些 flag 全为真即 P6。首领死亡设 boss_<敌人id>_dead，另外 requires 里的 boss_X_dead 若 X 是敌人 id 的结尾（_X）也一并设上。
+- config.expedition_start: {from, entries, supply_cost}：entries 里的房间 id = 固定出发点；"stair_or_elevator_room_cleared" = 所有已清空、带 exit_to 的房间。supply_cost "normal" = 与从大厅出发相同。
+- expedition.plan.start：选择的出发房间（空 = 大厅）；无效时按大厅处理。旧存档没有这个字段。
+- 已删除：flags.radio_fixed（迁移为 radio_repaired）、flags.ending_room_cleared、rooms[].ending（现在不读，保留在数据里无影响）。
+- 已确认：楼梯 / 电梯（带 exit_to、没有 loot / event 的房间）进门即清空；rooms[].repair 只是描述。
+- loot 里的 battery / meds / radio_part 和 team.*_base_regen_per_tick、crafting 的 chem 都是普通数据字段，代码不写死。
+

@@ -22,10 +22,7 @@
     "name": "电击棍",
     "damage": 3,
     "cooldown": 1.5,
-    "stun": 1.0,
-    "uses": {
-      "battery": 0.2
-    }
+    "stun": 1.0
   },
   {
     "id": "pistol",

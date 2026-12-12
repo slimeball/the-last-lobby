@@ -77,7 +77,8 @@
       ],
       "boss": true,
       "loot": {
-        "card_blue": 1
+        "card_blue": 1,
+        "battery": 4
       },
       "lore": 3,
       "lock": {
