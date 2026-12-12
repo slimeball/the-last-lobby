@@ -1,23 +1,23 @@
 {
   "data": "official",
-  "max_stall_seconds": 97,
-  "p3_to_f1_boss_minutes": 5.72,
+  "max_stall_seconds": 48.5,
+  "p3_to_f1_boss_minutes": 5.07,
   "p3_to_f1_clear_min_minutes": 8,
-  "p3_to_f1_clear_minutes": 5.72,
+  "p3_to_f1_clear_minutes": 5.07,
   "p3_to_f1_clear_ok": false,
   "peak_population": 8,
   "seed": 12345,
   "sim_seconds": 3600,
   "stages": {
     "F1_boss": {
-      "minutes": 20.25,
+      "minutes": 19.6,
       "population": 6,
-      "seconds": 1215
+      "seconds": 1176
     },
     "F1_clear": {
-      "minutes": 20.25,
+      "minutes": 19.6,
       "population": 6,
-      "seconds": 1215
+      "seconds": 1176
     },
     "P1": {
       "minutes": 1.51,

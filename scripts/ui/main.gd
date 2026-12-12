@@ -570,6 +570,8 @@ func _build_map_grid() -> Control:
 				b.icon = AssetDB.icon("map", st)
 				var named := st != "unknown" or id == cur
 				b.text = ("> " if id == cur else "") + (str(Expedition.room(id).get("name", id)) if named else "？")
+				if not Expedition.room_state(id).get("pile", {}).is_empty():
+					b.text += " ·余"   # 地上还有没拿走的物资
 				var rid := id
 				if Expedition.room(id).has("lock_text"):
 					b.tooltip_text = str(Expedition.room(id)["lock_text"])   # 锁门提示

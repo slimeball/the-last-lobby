@@ -91,7 +91,7 @@ func default_expedition() -> Dictionary:
 		"fortified": [],       # 已设防房间 id
 		"team": [],            # 当前队员 [{"name":String, "hp":float}]
 		"backpack": {},        # 探险背包：普通资源 id -> 数量（关键道具永远不进背包）
-		"backpack_slots": int(team_t.get("backpack_slots", 20)) if team_t is Dictionary else 20,
+		"backpack_slots": int(team_t.get("backpack_slots", 0)) if team_t is Dictionary else 0,
 		"team_level": 1,
 		"combat": {},
 		"pending_event": "",

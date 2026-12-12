@@ -43,6 +43,7 @@ func _process(_d: float) -> bool:
 	test_designer_stack_rules()
 	test_timed_and_roster()
 	test_crafted_locks()
+	test_backpack_leftover()
 	print("")
 	for w in warns:
 		print("WARN: ", w)
@@ -326,7 +327,10 @@ func bot_expedition(EX) -> void:
 		EX.plan()["supplies"] = {}
 		var meds := mini(2, int(GS.res("meds")))
 		var reserve := 0.0 if not GS.flags.has("boss_bloater_dead") else 10.0
-		var each := mini(int((EX.capacity() - meds - 4) / 2), int((minf(GS.res("food"), GS.res("water")) - reserve) / 1))
+		var supply_slots := maxi(2, EX.capacity() - meds - 4)   # 留几格给战利品
+		var per: int = EX.stack_size("food")
+		var each := mini(int(supply_slots * per / 2), int((minf(GS.res("food"), GS.res("water")) - reserve) / 1))
+		each = mini(each, 30)
 		each = mini(each, 30)   # 一次探险用不了太多，带太多回来时基地已满会被丢掉
 		EX.set_plan_supply("meds", meds)
 		EX.set_plan_supply("food", each)
@@ -353,6 +357,10 @@ func bot_expedition(EX) -> void:
 			EX.choose_room_event(EX.room_event_choices().size() - 1)
 		return
 	EX.take_all()
+	# 地上还有拿不下的物资，且背包没空位：回基地卸货再来
+	if not EX.pile().is_empty() and not bot_can_take_any(EX):
+		bot_go_unload(EX)
+		return
 	# 攒发电机 Lv2 期间只做门槛需要的设防（储藏室）
 	if not (GS.stages.has("P3") and int(GS.generator["level"]) < 2) or str(GS.expedition["room"]) == "f1_storage":
 		EX.fortify()
@@ -366,7 +374,7 @@ func bot_expedition(EX) -> void:
 		if EX.bag(k) < float(cost[k]) * (home_steps + 2):
 			low_supply = true
 	var boss_dead: bool = GS.flags.has("boss_bloater_dead")
-	if low_supply or (EX.free_slots() <= 0 and not EX.pile().is_empty()) or float(hero["hp"]) < EX.hero_max_hp() * 0.4:
+	if low_supply or float(hero["hp"]) < EX.hero_max_hp() * 0.4 or bot_bag_tight(EX):
 		if EX.return_from_safe_room():
 			return
 		if escape.is_empty():
@@ -374,7 +382,9 @@ func bot_expedition(EX) -> void:
 		else:
 			EX.move(escape[0])   # 走向最近的出口（大厅或已清空的安全屋）
 		return
-	var target := bot_next_room(EX, float(hero["hp"]) >= EX.hero_max_hp() * 0.7)
+	var target := bot_leftover_room(EX)
+	if target == "":
+		target = bot_next_room(EX, float(hero["hp"]) >= EX.hero_max_hp() * 0.7)
 	# 首领门锁着（需要发电机 Lv2 ← 储藏室设防）：去储藏室设防
 	if not GS.is_fortified("f1_storage") and bool(EX.room_state("f1_storage")["cleared"]) \
 			and GS.res("scrap") >= float(DB.table("fortify", {}).get("cost", {}).get("scrap", 0)):
@@ -994,3 +1004,79 @@ func bot_gate_crafts() -> Array:
 			if not any and not lk["crafted_any"].is_empty() and not out.has(str(lk["crafted_any"][0])):
 				out.append(str(lk["crafted_any"][0]))
 	return out
+
+
+func bot_can_take_any(EX) -> bool:
+	for k in EX.pile():
+		if EX.bag_room_for(str(k)) >= 1.0:
+			return true
+	return false
+
+
+## 背包紧张：剩余空格少于 2，且还有地上物资（当前房间或其他已清空房间）没拿
+func bot_bag_tight(EX) -> bool:
+	if EX.free_slots() >= 2:
+		return false
+	for rid in GS.expedition["maps"].get("f1", {}):
+		if not GS.expedition["maps"]["f1"][rid].get("pile", {}).is_empty():
+			return true
+	return false
+
+
+func bot_go_unload(EX) -> void:
+	if EX.return_from_safe_room():
+		return
+	var escape: Array = bot_escape_path(EX)
+	if escape.is_empty():
+		EX.retreat()
+	else:
+		EX.move(escape[0])
+
+
+## 有地上剩物资的已清空房间：优先回去拿
+func bot_leftover_room(EX) -> String:
+	var cur := str(GS.expedition["room"])
+	var best := ""
+	var best_len := 999
+	if EX.free_slots() < 2:
+		return ""
+	for rid in GS.expedition["maps"].get("f1", {}):
+		var st: Dictionary = GS.expedition["maps"]["f1"][rid]
+		if st.get("pile", {}).is_empty():
+			continue
+		if rid == cur:
+			return rid
+		var p: Array = EX.find_path(cur, str(rid), false)
+		if not p.is_empty() and p.size() < best_len:
+			best = str(rid)
+			best_len = p.size()
+	return best
+
+
+func test_backpack_leftover() -> void:
+	var EX = root.get_node("Expedition")
+	var base_slots := int(DB.table("team", {}).get("backpack_slots", 0))
+	_setup_expedition()
+	check(EX.capacity() == base_slots, "背包：新游戏格数应来自 team.backpack_slots=%d，实际 %d" % [base_slots, EX.capacity()])
+	EX.set_plan_members(0)
+	EX.set_plan_supply("food", 10)
+	EX.set_plan_supply("water", 10)
+	check(EX.depart("f1"), "背包：应能出发")
+	GS.expedition["hero"]["owned_weapons"].append("axe")
+	GS.expedition["hero"]["weapons"].append("axe")
+	check(_goto(EX, "f1_storage"), "背包：应能到储藏室（当前 %s active=%s hp=%s）" % [GS.expedition["room"], EX.active(), GS.expedition["hero"]["hp"]])
+	_settle(EX)
+	var pile: Dictionary = EX.pile()
+	check(not pile.is_empty(), "背包：储藏室应有地上物资")
+	# 把背包塞满药品（每格 1 个），再尝试拿
+	GS.expedition["backpack"] = {"meds": float(EX.capacity())}
+	var before: Dictionary = pile.duplicate()
+	EX.take_all()
+	check(str(EX.pile()) == str(before), "背包：满了时地上物资应原样留在房间，实际 %s" % str(EX.pile()))
+	var saved: Dictionary = GS.to_dict()
+	GS.from_dict(saved)
+	check(str(EX.room_state("f1_storage").get("pile", {})) == str(before), "背包：存档往返保留地上剩余物资")
+	GS.expedition["backpack"] = {}
+	EX.take_all()
+	check(EX.pile().is_empty(), "背包：腾出空间后应能拿走剩余物资，剩 %s" % str(EX.pile()))
+	print("backpack leftover: done (slots=%d)" % base_slots)

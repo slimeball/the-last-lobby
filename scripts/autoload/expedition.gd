@@ -146,7 +146,8 @@ func set_plan_supply(res_id: String, n: int) -> void:
 
 
 func capacity() -> int:
-	return int(ex().get("backpack_slots", 20))
+	# 基础格数来自 team.backpack_slots；制作战术背包等加成已计入 expedition.backpack_slots
+	return int(ex().get("backpack_slots", team_cfg().get("backpack_slots", 0)))
 
 
 ## team.stack_per_slot：每种资源一格能放多少；没写的资源按 1 个一格。
