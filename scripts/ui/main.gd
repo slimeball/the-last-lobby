@@ -384,7 +384,7 @@ func _refresh() -> void:
 	btn_search.disabled = not gs.can_search()
 	btn_search.set_ratio(gs.cooldown_left("search") / maxf(0.01, float(sc.get("cooldown", 10))))
 	var lv1 := gs.generator_level_row(1)
-	btn_start_gen.visible = lvl == 0 and gs.flags.has("searched")
+	btn_start_gen.visible = lvl == 0 and gs.generator_revealed()
 	btn_start_gen.text = "启动应急发电机（%s）" % gs.format_cost(lv1.get("cost", {}))
 	btn_start_gen.disabled = not gs.can_upgrade_generator()
 	btn_refuel.visible = lvl >= 1

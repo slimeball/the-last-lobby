@@ -20,8 +20,8 @@
     "leave_interval_seconds": 60
   },
   "survivor_arrival": {
-    "min_seconds": 40,
-    "max_seconds": 70,
+    "min_seconds": 90,
+    "max_seconds": 150,
     "min_generator_state": 2
   },
   "base_event_check_seconds": {
@@ -39,5 +39,6 @@
     }
   },
   "generator_start_state": 1,
-  "price_rounding": "ceil"
+  "price_rounding": "ceil",
+  "generator_unlock_searches": 3
 }

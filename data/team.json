@@ -42,5 +42,6 @@
     "population": 5,
     "item": "crowbar"
   },
-  "ammo_shared": true
+  "ammo_shared": true,
+  "fist_uses_slot": false
 }

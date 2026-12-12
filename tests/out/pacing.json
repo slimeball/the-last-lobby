@@ -5,19 +5,19 @@
   "sim_seconds": 3600,
   "stages": {
     "P1": {
-      "minutes": 0.18,
+      "minutes": 1.51,
       "population": 0,
-      "seconds": 10.5
+      "seconds": 90.5
     },
     "P2": {
-      "minutes": 3.64,
+      "minutes": 8.2,
       "population": 3,
-      "seconds": 218.5
+      "seconds": 492
     },
     "P3": {
-      "minutes": 8.73,
+      "minutes": 14.53,
       "population": 5,
-      "seconds": 524
+      "seconds": 872
     }
   }
 }

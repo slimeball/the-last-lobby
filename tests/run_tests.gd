@@ -193,7 +193,7 @@ func test_playthrough(seconds: int, patched: bool, write_report: bool) -> void:
 		if patched:
 			warns.append(tag + " " + pr)
 		else:
-			warns.append("BALANCE " + tag + " " + pr)
+			fails.append("PACING " + tag + " " + pr)  # 设计文档 §13 的硬性节奏上限
 
 
 func test_save_roundtrip() -> void:

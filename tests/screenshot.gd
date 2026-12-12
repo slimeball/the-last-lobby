@@ -9,7 +9,7 @@ func _process(_d: float) -> bool:
 		var gs = root.get_node("GameState")
 		root.get_node("SaveSystem").autosave_enabled = false
 		gs.new_game(5)
-		gs.action_search()
+		gs.flags["search_count"] = 3
 		gs.resources["scrap"] = 90.0
 		gs.resources["food"] = 40.0
 		gs.resources["water"] = 30.0

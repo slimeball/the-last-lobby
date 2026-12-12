@@ -628,6 +628,11 @@ func search_cfg() -> Dictionary:
 	return s if s is Dictionary else {}
 
 
+## 搜索 config.generator_unlock_searches 次后才出现“启动应急发电机”
+func generator_revealed() -> bool:
+	return int(generator["level"]) >= 1 or int(flags.get("search_count", 0)) >= int(DataDB.cfg("generator_unlock_searches", 1))
+
+
 func can_search() -> bool:
 	return cooldown_left("search") <= 0.0
 
@@ -642,12 +647,10 @@ func action_search() -> bool:
 		var n := add_resource(id, float(gain[id]))
 		got.append("%s +%s" % [DataDB.display_name(id), _fmt(n)])
 	cooldowns["search"] = float(cfgd.get("cooldown", 10))
-	if not flags.has("searched"):
-		flags["searched"] = true
-		add_log(DataDB.text("search_lobby"))
+	flags["search_count"] = int(flags.get("search_count", 0)) + 1
+	add_log(DataDB.text("search_lobby") + "（" + "，".join(got) + "）")
+	if int(flags["search_count"]) == int(DataDB.cfg("generator_unlock_searches", 1)):
 		add_log(DataDB.text("generator_unlock"))
-	else:
-		add_log(DataDB.text("search_lobby") + "（" + "，".join(got) + "）")
 	AssetDB.play_sfx("click")
 	return true
 
