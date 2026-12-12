@@ -7,7 +7,7 @@ signal combat_ended(won: bool)
 signal room_entered(room_id: String)
 
 const DIRS := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
-const STAGE_FLOORS := ["f1"]   # 本阶段开放的楼层；楼梯 / 电梯通往的楼层在阶段 3 接入
+const STAGE_FLOORS := ["f1", "f2", "b1"]   # 开放的楼层；楼梯 / 电梯（exit_to）把楼层连起来
 
 var _grid: Dictionary = {}     # floor -> {Vector2i: room_id}
 
@@ -72,6 +72,10 @@ func neighbors(id: String) -> Array:
 		var p: Vector2i = room_pos(id) + d
 		if g.has(p):
 			out.append(g[p])
+	# 楼梯 / 电梯：exit_to 连到另一层的对应房间（该层已开放时）
+	var r := room(id)
+	if r.has("exit_to") and STAGE_FLOORS.has(DataDB.room_floor(str(r["exit_to"]))):
+		out.append(str(r["exit_to"]))
 	return out
 
 
@@ -124,6 +128,43 @@ func available_members() -> int:
 	return GameState.population - GameState.away()
 
 
+## 本次探险的目标楼层（决定队员上限）。缺省为已开放楼层里最深的一层。
+func plan_floor() -> String:
+	var f := str(plan().get("floor", ""))
+	if f != "" and floor_reachable(f):
+		return f
+	return deepest_reachable_floor()
+
+
+func set_plan_floor(f: String) -> void:
+	if floor_reachable(f):
+		plan()["floor"] = f
+		set_plan_members(int(plan()["members"]))
+
+
+## 某层能否走到：f1 永远可以；其他楼层要求通往它的 exit_to 房间已开锁
+func floor_reachable(f: String) -> bool:
+	if f == "f1":
+		return true
+	if not STAGE_FLOORS.has(f):
+		return false
+	for r in DataDB.map(f).get("rooms", []):
+		if r.has("exit_to"):
+			var other := str(r["exit_to"])
+			var of := DataDB.room_floor(other)
+			if STAGE_FLOORS.find(of) < STAGE_FLOORS.find(f) and is_open(other) and floor_reachable(of):
+				return true
+	return false
+
+
+func deepest_reachable_floor() -> String:
+	var best := "f1"
+	for f in STAGE_FLOORS:
+		if floor_reachable(f):
+			best = f
+	return best
+
+
 func plan() -> Dictionary:
 	if not ex().has("plan"):
 		ex()["plan"] = {"members": 0, "supplies": {}}
@@ -131,7 +172,7 @@ func plan() -> Dictionary:
 
 
 func set_plan_members(n: int) -> void:
-	plan()["members"] = clampi(n, 0, mini(max_members(STAGE_FLOORS[0]), available_members()))
+	plan()["members"] = clampi(n, 0, mini(max_members(plan_floor()), available_members()))
 
 
 func set_plan_supply(res_id: String, n: int) -> void:
@@ -213,7 +254,7 @@ func bag_spend(cost: Dictionary) -> bool:
 func can_depart() -> bool:
 	var p := plan()
 	return GameState.expedition_unlocked() and not active() and not in_combat() \
-		and int(p["members"]) <= mini(max_members(STAGE_FLOORS[0]), available_members()) \
+		and int(p["members"]) <= mini(max_members(plan_floor()), available_members()) \
 		and GameState.can_afford(p["supplies"]) and slots_of(p["supplies"]) <= capacity() \
 		and float(ex()["hero"]["hp"]) > 0.0
 
@@ -249,7 +290,7 @@ func depart(floor_id: String = "f1") -> bool:
 	var st := room_state(entry)
 	st["visited"] = true
 	st["cleared"] = true
-	GameState.add_log("你撕开封条，带着 %d 名队员走出大厅。" % team.size())
+	GameState.add_log("你撕开封条，带着 %d 名队员走出大厅（目标：%s）。" % [team.size(), str(DataDB.map(plan_floor()).get("name", plan_floor()))])
 	AssetDB.play_music("explore")
 	return true
 
@@ -439,10 +480,6 @@ func move(to: String) -> bool:
 	if not can_move(to):
 		return false
 	var r := room(to)
-	if r.has("exit_to") and not STAGE_FLOORS.has(DataDB.room_floor(str(r["exit_to"]))):
-		room_state(to)["visited"] = true
-		GameState.add_log("%s 通往%s，将在下一阶段开放。" % [str(r.get("name", to)), DataDB.map(DataDB.room_floor(str(r["exit_to"]))).get("name", "")])
-		return false
 	_pay_step()
 	if not active():
 		return true   # 断补给掉血导致全灭
@@ -454,7 +491,11 @@ func move(to: String) -> bool:
 
 
 func _arrive(to: String) -> void:
+	var prev_floor := str(ex().get("floor", ""))
 	ex()["room"] = to
+	ex()["floor"] = DataDB.room_floor(to)
+	if prev_floor != "" and prev_floor != str(ex()["floor"]):
+		GameState.add_log("你们来到了%s。" % str(DataDB.map(str(ex()["floor"])).get("name", ex()["floor"])))
 	_enter(to)
 
 
@@ -481,6 +522,10 @@ func _enter(id: String) -> void:
 		GameState.add_log("你们进入了%s。" % str(r.get("name", id)))
 	if not bool(st["cleared"]) and not r.get("enemies", []).is_empty():
 		start_combat(r["enemies"], false)
+		return
+	if not bool(st["cleared"]) and r.has("exit_to") and r.get("loot", {}).is_empty() and not r.has("event"):
+		st["cleared"] = true   # 楼梯 / 电梯：只是通道，不搜索
+		st["looted"] = true
 		return
 	if not bool(st["cleared"]):
 		_begin_clear(id)
@@ -524,6 +569,8 @@ func _on_cleared(id: String) -> void:
 	if bool(r.get("boss", false)):
 		for e in r.get("enemies", []):
 			GameState.flags["boss_" + str(e) + "_dead"] = true
+	if bool(r.get("ending", false)):
+		GameState.flags["ending_room_cleared"] = true
 	if not bool(st["looted"]):
 		st["looted"] = true
 		if r.has("lore"):
@@ -654,7 +701,7 @@ func return_from_safe_room() -> bool:
 ## 原路返回：沿已探索的房间走最短路回入口，每步照常消耗补给。
 func path_home() -> Array:
 	var start := str(ex().get("room", ""))
-	var goal := str(DataDB.map(str(ex().get("floor", "f1"))).get("entry", ""))
+	var goal := str(DataDB.map("f1").get("entry", ""))   # 大厅；跨楼层沿楼梯 / 电梯走回去
 	return find_path(start, goal, true)
 
 

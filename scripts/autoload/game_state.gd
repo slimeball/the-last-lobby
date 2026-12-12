@@ -1125,7 +1125,27 @@ func check_stages() -> void:
 	_try_stage("P3", population >= int(tu.get("population", 5)) and has_item(str(tu.get("item", "crowbar"))))
 	_try_stage("P4", has_item("card_blue"))
 	_try_stage("P5", has_item("card_red") and int(generator["level"]) >= 2)
-	_try_stage("P6", bool(flags.get("boss_zero_dead", false)) and bool(flags.get("radio_fixed", false)))
+	_try_stage("P6", bool(flags.get("ending_room_cleared", false)) and bool(flags.get("radio_fixed", false)))
+
+
+## 无线电：发电机 Lv3 解锁（generator.levels[].unlocks 含 radio）后，用无线电零件（关键道具）修好。
+## 数据里没有修理花费，按“只需零件”处理（见 STAGE3.md 待确认）。
+func can_fix_radio() -> bool:
+	return bool(flags.get("unlock_radio", false)) and has_item("radio_part") and not bool(flags.get("radio_fixed", false))
+
+
+func fix_radio() -> bool:
+	if not can_fix_radio():
+		return false
+	flags["radio_fixed"] = true
+	add_log("你把无线电零件装了回去，喇叭里传出沙沙的杂音。")
+	AssetDB.play_sfx("radio_static")
+	check_stages()
+	return true
+
+
+func ending_reached() -> bool:
+	return stages.has("P6")
 
 
 func _try_stage(s: String, ok: bool) -> void:

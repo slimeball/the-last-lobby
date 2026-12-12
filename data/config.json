@@ -48,6 +48,8 @@
   },
   "pacing": {
     "f1_min_minutes": 8,
-    "max_stall_seconds": 300
+    "max_stall_seconds": 300,
+    "f2_min_minutes": 11,
+    "b1_min_minutes": 11
   }
 }
