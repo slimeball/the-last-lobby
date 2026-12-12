@@ -59,5 +59,6 @@
   "hero_base_regen_per_tick": 1,
   "move_seconds": 8,
   "room_search_seconds": 15,
-  "member_base_regen_per_tick": 1
+  "member_base_regen_per_tick": 1,
+  "search_seconds_per_loot_slot": 10
 }

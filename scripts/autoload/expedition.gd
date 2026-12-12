@@ -488,10 +488,22 @@ func _enter(id: String) -> void:
 		heal_all()
 
 
+## 房间搜索时长 = team.room_search_seconds + team.search_seconds_per_loot_slot × 房间 loot 占用的格数（按 stack_per_slot）。
+## 只在房间第一次被搜索时计算；之后回来捡剩下的物资是即时的。
+func room_search_duration(id: String) -> float:
+	var per := float(team_cfg().get("search_seconds_per_loot_slot", 0))
+	var loot: Dictionary = room(id).get("loot", {})
+	var slots := 0
+	for k in loot:
+		slots += slots_of_amount(str(k), float(loot[k]))
+	return search_seconds() + per * float(slots)
+
+
 ## 清空房间：有 room_search_seconds 时先搜索一段时间，结束后才 _on_cleared。
 func _begin_clear(id: String) -> void:
-	if search_seconds() > 0.0 and active():
-		ex()["search"] = {"room": id, "t": 0.0, "dur": search_seconds()}
+	var dur := room_search_duration(id)
+	if dur > 0.0 and active():
+		ex()["search"] = {"room": id, "t": 0.0, "dur": dur}
 		GameState.add_log("你们开始搜索%s。" % str(room(id).get("name", id)))
 		return
 	_on_cleared(id)

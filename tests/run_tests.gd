@@ -44,6 +44,7 @@ func _process(_d: float) -> bool:
 	test_timed_and_roster()
 	test_crafted_locks()
 	test_backpack_leftover()
+	test_search_duration()
 	print("")
 	for w in warns:
 		print("WARN: ", w)
@@ -747,7 +748,7 @@ func _settle(EX) -> void:
 
 func _goto(EX, goal: String) -> bool:
 	var guard := 0
-	while str(GS.expedition["room"]) != goal and guard < 600:
+	while str(GS.expedition["room"]) != goal and guard < 6000:
 		guard += 1
 		if EX.in_combat() or EX.busy():
 			for w in EX.hero_weapons():
@@ -798,7 +799,9 @@ func test_review_fixes() -> void:
 	GS.expedition["fortified"].append("f1_storage")
 	GS.generator["level"] = 2
 	GS.crafted["team_lv2"] = 1   # 满足保安室当前的门锁条件（若有）
-	check(_goto(EX, boss_room) and EX.in_combat(), "回归1：应到达首领房间并开战（%s）" % boss_room)
+	GS.expedition["backpack"]["food"] = 200.0
+	GS.expedition["backpack"]["water"] = 200.0
+	check(_goto(EX, boss_room) and EX.in_combat(), "回归1：应到达首领房间并开战（%s，当前 %s active=%s）" % [boss_room, GS.expedition["room"], EX.active()])
 	for e in EX.combat().get("enemies", []):
 		e["hp"] = 1.0
 	GS.expedition["hero"]["hp"] = 1.0
@@ -1080,3 +1083,19 @@ func test_backpack_leftover() -> void:
 	EX.take_all()
 	check(EX.pile().is_empty(), "背包：腾出空间后应能拿走剩余物资，剩 %s" % str(EX.pile()))
 	print("backpack leftover: done (slots=%d)" % base_slots)
+
+
+func test_search_duration() -> void:
+	var EX = root.get_node("Expedition")
+	var tc: Dictionary = DB.table("team", {})
+	var base := float(tc.get("room_search_seconds", 0))
+	var per := float(tc.get("search_seconds_per_loot_slot", 0))
+	for r in DB.map("f1").get("rooms", []):
+		var id := str(r["id"])
+		var slots := 0
+		for k in r.get("loot", {}):
+			slots += EX.slots_of_amount(str(k), float(r["loot"][k]))
+		var want := base + per * slots
+		check(is_equal_approx(EX.room_search_duration(id), want), "搜索时长：%s 应为 %s，实际 %s" % [id, want, EX.room_search_duration(id)])
+	check(EX.room_search_duration("f1_dorm") == base + per * 3.0, "搜索时长：宿舍 scrap 10（1 格）+ meds 2（2 格）= 3 格")
+	print("search duration: done (base=%s per_slot=%s)" % [base, per])

@@ -30,7 +30,10 @@
         "rats",
         "rats"
       ],
-      "event": "blood_trail"
+      "event": "blood_trail",
+      "loot": {
+        "scrap": 10
+      }
     },
     {
       "id": "f1_infirmary",
@@ -110,7 +113,10 @@
         "wanderer",
         "wanderer"
       ],
-      "event": "freezer_sound"
+      "event": "freezer_sound",
+      "loot": {
+        "food": 10
+      }
     },
     {
       "id": "f1_kitchen",
@@ -162,7 +168,11 @@
         "crawler"
       ],
       "fortify": true,
-      "event": "hidden_survivor"
+      "event": "hidden_survivor",
+      "loot": {
+        "scrap": 10,
+        "meds": 2
+      }
     },
     {
       "id": "f1_storage",
