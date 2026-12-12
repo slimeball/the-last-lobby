@@ -38,3 +38,20 @@ docs/shot_f2.png、shot_b1.png、shot_lore.png、shot_ending.png（tests/screens
 已确认（策划回复）：无线电修理花费与门槛；电池 10 个；结局条件；从任何已清空的楼梯 / 电梯出发；楼梯 / 电梯进门即清空；"repair" 只是描述；卡关指标不变。
 
 本次修订：config.pacing.b1_min_minutes 改为 9（从数据读，没有写死）；config.ending.requires 改为 boss_subject_zero_dead。之前的两个待确认问题都已解决，没有新的待确认项。
+
+## 截图改为真实通关截图
+docs/ 里的截图全部改为脚本玩家在种子 12345 上真实游玩时截取（tests/screenshot_playthrough.gd，继承 tests/run_tests.gd 复用同一个脚本玩家，用真实界面渲染，不改玩法和数据）。之前的截图来自手工搭的状态（tests/screenshot.gd / screenshot3.gd / screenshot4.gd），已替换。
+
+| 文件 | 截取时刻（游戏内秒） |
+|---|---|
+| shot_lobby.png、shot_survivors.png | P2 到达后，在基地（492 s） |
+| shot_explore_prepare.png | P3 到达后、第一次出发前（872 s） |
+| shot_combat.png | 第一次战斗（880.5 s） |
+| shot_explore_room.png | 第一次战斗结束后的房间（905.5 s） |
+| shot_f2.png | 第一次进入 2 楼，楼梯间（1570.5 s） |
+| shot_start.png | 楼梯间已清空后回到基地的准备页，出发点可选大厅 / 一楼楼梯间 / 二楼楼梯间（1699.5 s） |
+| shot_b1.png | 第一次进入地下室，货运电梯（2410 s） |
+| shot_lore.png | 后期档案页，地下室清空、碎片 15/15（2951 s） |
+| shot_ending.png | 结局面板（3060.5 s） |
+
+重新生成：xvfb-run -a 运行 godot --path . --rendering-driver opengl3 -s res://tests/screenshot_playthrough.gd，然后把 user://shot_*.png 复制到 docs/。
