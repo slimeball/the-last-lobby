@@ -63,3 +63,15 @@
 ## 搜索时长
 - team.search_seconds_per_loot_slot（当前 10）：房间搜索时长 = team.room_search_seconds + search_seconds_per_loot_slot × 房间 loot 占用格数（按 team.stack_per_slot 计算，含关键道具所占格）。
 - 解释（待策划确认）：搜索时长只在房间第一次被搜索（清空）时计算并等待；之后回到该房间捡地上剩下的物资是即时的，不会再次搜索。
+
+
+## 阶段 3 新增 / 解释
+- rooms[].exit_to：跨楼层连接（双向，两端各写一次）。目标楼层必须在 Expedition.STAGE_FLOORS（f1/f2/b1）里。
+- rooms[].ending: true：这个房间清空时设置 flags.ending_room_cleared。P6 = ending_room_cleared 且 radio_fixed。
+- generator.levels[].unlocks: ["radio"] 会设置 flags.unlock_radio，打开“修理无线电”（需要关键道具 radio_part；数据里没有花费）。
+- team.max_members[floor]：按 expedition.plan.floor（目标楼层，缺省为能到达的最深层）取值。
+- expedition.floor：当前所在楼层，跨楼层时更新。expedition.plan.floor：目标楼层。都会存档。
+- flags.ending_dismissed：结局面板上点了“继续”。
+- lore.ending.text / lore.ending.teaser：结局面板文本。
+- config.pacing.f2_min_minutes / b1_min_minutes：2F 自身（1F 清空 → 2F 清空）、B1 自身（2F 清空 → B1 清空）的下限，单位分钟。max_stall_seconds：P3 之后到结局之前，两次“进展”（清空新房间、击败首领、发电机升级、修好无线电）之间的最长间隔。
+

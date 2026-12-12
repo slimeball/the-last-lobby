@@ -27,7 +27,8 @@ func _process(_d: float) -> bool:
 	test_prices()
 	var secs := int(OS.get_environment("SIM_SECONDS")) if OS.get_environment("SIM_SECONDS") != "" else 7200
 	# 1) 完全按策划数据玩（正式节奏报告）：节奏问题记为 BALANCE，不算代码失败，报给 g-1
-	var main_res := test_playthrough(secs, false, true)
+	var main_seed := int(OS.get_environment("MAIN_SEED")) if OS.get_environment("MAIN_SEED") != "" else 12345
+	var main_res := test_playthrough(secs, false, true, main_seed)
 	# 多种子稳定性：PACING_SEEDS=0 关闭；默认跑 1 / 777 / 20261213（reviewer 用）
 	if OS.get_environment("PACING_SEEDS") != "0":
 		var all := [main_res]
@@ -798,10 +799,10 @@ func test_playthrough(seconds: int, patched: bool, write_report: bool, seed: int
 			check(GS.stages.has("P6") and bool(GS.flags.get("ending_room_cleared", false)) and bool(GS.flags.get("radio_fixed", false)), "读档后结局标记丢失")
 		if GS.stages.has("P6") and t > float(reached["P6"]) + 30.0:
 			break
-		if OS.get_environment("DEBUG_EX") != "" and int(t * 2) % 200 == 0:
+		if OS.get_environment("DEBUG_EX") != "" and int(t * 2) % 40 == 0:
 			var rng := OS.get_environment("DEBUG_EX").split("-")
 			if rng.size() == 2 and t >= float(rng[0]) and t <= float(rng[1]):
-				print("  [dbg t=%.0f] active=%s combat=%s room=%s hp=%s/%s goal=%s bag=%s gen=%s scrap=%d parts=%d chem=%d bat=%d food=%d water=%d ammo=%d meds=%d crafted=%s tl=%d" % [t, EX.active(), EX.in_combat(), GS.expedition["room"], GS.expedition["hero"]["hp"], EX.hero_max_hp(), bot_has_goal(EX), EX.backpack(), GS.generator["level"], GS.res("scrap"), GS.res("parts"), GS.res("chem"), GS.res("battery"), GS.res("food"), GS.res("water"), GS.res("ammo"), GS.res("meds"), GS.crafted.keys(), int(GS.expedition["team_level"])])
+				print("  [dbg t=%.0f] active=%s combat=%s room=%s hp=%s/%s goal=%s bag=%s gen=%s scrap=%d parts=%d chem=%d bat=%d food=%d water=%d ammo=%d meds=%d crafted=%s tl=%d tgt=%s left=%s" % [t, EX.active(), EX.in_combat(), GS.expedition["room"], GS.expedition["hero"]["hp"], EX.hero_max_hp(), bot_has_goal(EX), EX.backpack(), GS.generator["level"], GS.res("scrap"), GS.res("parts"), GS.res("chem"), GS.res("battery"), GS.res("food"), GS.res("water"), GS.res("ammo"), GS.res("meds"), GS.crafted.keys(), int(GS.expedition["team_level"]), bot_next_room(EX, true) if EX.active() else "", bot_leftover_room(EX) if EX.active() else ""])
 		if fails.size() > fail_before + 10:
 			break
 	EX.combat_ended.disconnect(cb)
@@ -1020,13 +1021,14 @@ func bot_expedition(EX) -> void:
 		# 带 1 名队员：队伍 2 人走一步只耗 small；只有剩下首领要打时才带满（large 消耗）
 		EX.set_plan_members(EX.max_members(deep) if bot_only_bosses_left(EX) else 1)
 		EX.plan()["supplies"] = {}
-		var meds := mini(2 if deep == "f1" else 4, int(GS.res("meds")))
+		var meds := mini(2 if deep == "f1" else 3, int(GS.res("meds")))   # 药品 1 个占 1 格
 		var ammo := 0
 		if bot_uses_ammo():
 			ammo = mini(30, int(GS.res("ammo")))
 		var ammo_slots := ceili(float(ammo) / float(EX.stack_size("ammo"))) if ammo > 0 else 0
 		var reserve := 0.0 if not GS.flags.has("boss_bloater_dead") else 10.0
-		var supply_slots := maxi(2, EX.capacity() - meds - ammo_slots - 4)
+		var loot_slots := 4 if deep == "f1" else 2   # 留给战利品的格子
+		var supply_slots := maxi(2, EX.capacity() - meds - ammo_slots - loot_slots)
 		var per: int = EX.stack_size("food")
 		var each := mini(int(supply_slots * per / 2), int(minf(GS.res("food"), GS.res("water")) - reserve))
 		each = mini(each, 30 if deep == "f1" else 50)
@@ -1227,7 +1229,7 @@ func bot_has_goal(EX) -> bool:
 			continue
 		if not EX.room_state(id)["cleared"] and EX.is_open(id):
 			return true
-		if not EX.room_state(id)["pile"].is_empty():
+		if bot_pile_useful(EX.room_state(id)["pile"]):
 			return true
 	return bot_fortify_target(EX) != ""
 
@@ -1254,12 +1256,26 @@ func bot_gate_crafts() -> Array:
 	return out
 
 
+## 地上的剩余物资里有基地还装得下的（仓库已满的就不专门回去拿）
+func bot_pile_useful(pile: Dictionary) -> bool:
+	for k in pile:
+		if float(pile[k]) >= 1.0 and GS.res(str(k)) < GS.cap_of(str(k)) - 1.0:
+			return true
+	return false
+
+
 func bot_bag_tight(EX) -> bool:
 	if EX.free_slots() >= 2:
 		return false
+	var has_loot := false
+	for k in EX.backpack():
+		if not (str(k) in ["food", "water", "meds", "ammo"]) and float(EX.backpack()[k]) > 0.0:
+			has_loot = true
+	if not has_loot:
+		return false   # 背包里只有自带的补给：卸货没有意义，免得出门就折返
 	for f in BOT_FLOORS:
 		for rid in GS.expedition["maps"].get(f, {}):
-			if not GS.expedition["maps"][f][rid].get("pile", {}).is_empty():
+			if bot_pile_useful(GS.expedition["maps"][f][rid].get("pile", {})):
 				return true
 	return false
 
@@ -1273,7 +1289,7 @@ func bot_leftover_room(EX) -> String:
 	for f in BOT_FLOORS:
 		for rid in GS.expedition["maps"].get(f, {}):
 			var st: Dictionary = GS.expedition["maps"][f][rid]
-			if st.get("pile", {}).is_empty():
+			if not bot_pile_useful(st.get("pile", {})):
 				continue
 			if rid == cur:
 				return rid
