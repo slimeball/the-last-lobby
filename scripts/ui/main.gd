@@ -54,7 +54,22 @@ var stage_label: Label
 var _refresh_t := 0.0
 
 
+## 所有按钮都不接受键盘焦点：点过的按钮不会因为空格 / 回车再次触发（g-4 的 bug）
+func _no_focus(n: Node) -> void:
+	if n is BaseButton:
+		(n as BaseButton).focus_mode = Control.FOCUS_NONE
+
+
 func _ready() -> void:
+	get_tree().node_added.connect(_no_focus)
+	_no_focus_tree(self)
+
+
+func _no_focus_tree(n: Node) -> void:
+	_no_focus(n)
+	for c in n.get_children():
+		_no_focus_tree(c)
+
 	theme = _make_theme()
 	_build_layout()
 	GameState.log_added.connect(func(_t): _rebuild_log())
@@ -914,7 +929,7 @@ func _update_explore_hint() -> void:
 	_flash_tween.tween_property(b, "modulate", Color.WHITE, 0.35)
 
 
-func _unhandled_key_input(event: InputEvent) -> void:
+func _input(event: InputEvent) -> void:
 	# 暂停快捷键来自 config.time_controls.pause_key（缺省 space）
 	if not TickClock.pause_enabled or not (event is InputEventKey) or not event.pressed or event.echo:
 		return
