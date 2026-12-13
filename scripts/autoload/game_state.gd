@@ -202,7 +202,7 @@ func from_dict(d: Dictionary) -> void:
 	for l in d.get("lore_fragments", []):
 		lore_fragments.append(int(l))
 	play_seconds = float(d.get("play_seconds", 0.0))
-	Expedition.migrate_world()
+	Expedition.migrate_world(not ex.has("fog"))
 
 
 # ============ 日志 ============

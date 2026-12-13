@@ -1682,12 +1682,12 @@ func starve_wipe() -> void:
 
 
 ## 旧存档 / 缺字段补齐：旧的按房间进度映射到格子地图（走过的房间点亮、清空状态不变）
-func migrate_world() -> void:
+func migrate_world(old_save: bool = false) -> void:
 	var e := ex()
 	if not e.has("world_seed"):
 		e["world_seed"] = str(hash(JSON.stringify(e.get("maps", {}))))
 	e["world_seed"] = str(e["world_seed"])
-	var fresh_fog: bool = not (e.get("fog") is Dictionary)
+	var fresh_fog: bool = old_save or not (e.get("fog") is Dictionary)
 	for k in ["fog", "caches", "stats", "walk", "search", "resume"]:
 		if not (e.get(k) is Dictionary):
 			e[k] = {}
@@ -1721,4 +1721,5 @@ func migrate_world() -> void:
 				ww["path"] = np
 		if e["search"].has("cache"):
 			e["search"]["cache"] = int(e["search"]["cache"])
-		reveal(str(e["floor"]), pos())
+		if fresh_fog:
+			reveal(str(e["floor"]), pos())

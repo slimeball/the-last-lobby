@@ -420,7 +420,7 @@ func _ex_structure_key() -> String:
 	return JSON.stringify([ex.get("active"), ex.get("room"), Expedition.in_combat(), c.get("enemies", []).size(),
 		ex.get("pending_event"), Expedition.pile().keys(), ex.get("team", []).size(), ex["hero"]["owned_weapons"],
 		ex["hero"]["weapons"], ex["hero"]["owned_armors"], GameState.lore_fragments.size(), GameState.stages.has("P3"),
-		ex.get("fortified", []), GameState.population, ex.get("floor"), Expedition.deepest_reachable_floor(), _map_floor, Expedition.start_options(), Expedition.plan_start()])
+		ex.get("fortified", []), GameState.population, ex.get("floor"), Expedition.deepest_reachable_floor(), _map_floor, Expedition.start_options(), Expedition.plan_start(), Expedition.current_cache().get("opened", null), Expedition.room_state(str(ex.get("room", ""))).get("cleared", false)])
 
 
 func _upd(node: Control, f: Callable) -> void:
@@ -577,7 +577,7 @@ func _build_prepare(p: VBoxContainer) -> void:
 func _build_room(p: VBoxContainer) -> void:
 	var rid := str(GameState.expedition["room"])
 	var r := Expedition.room(rid)
-	p.add_child(_label("当前位置：%s%s" % [r.get("name", rid), "（安全屋）" if bool(r.get("safe_room", false)) else ""], C_ACCENT))
+	p.add_child(_label("当前位置：%s%s" % [r.get("name", rid) if rid != "" else "走廊", "（安全屋）" if bool(r.get("safe_room", false)) else ""], C_ACCENT))
 	# 行进 / 搜索进度条（team.move_seconds / room_search_seconds）
 	var busy_lbl := _label("", C_DIM)
 	p.add_child(busy_lbl)
@@ -593,8 +593,7 @@ func _build_room(p: VBoxContainer) -> void:
 	_upd(busy_lbl, func(x):
 		x.visible = Expedition.busy()
 		if Expedition.is_walking():
-			var to := str(GameState.expedition.get("walk", {}).get("to", ""))
-			x.text = "正在前往%s…" % str(Expedition.room(to).get("name", to))
+			x.text = "行进中…还剩 %d 格" % Expedition.walk_path().size()
 		elif Expedition.is_searching():
 			x.text = "正在搜索…"
 		else:
@@ -626,11 +625,25 @@ func _build_room(p: VBoxContainer) -> void:
 		var f := _small_btn("设防（%s）" % GameState.format_cost(DataDB.table("fortify", {}).get("cost", {})), func(): Expedition.fortify())
 		_upd(f, func(x): x.disabled = not Expedition.can_fortify())
 		acts.add_child(f)
-	if Expedition.in_safe_room():
-		acts.add_child(_small_btn("从安全屋回大厅", func(): Expedition.return_from_safe_room()))
-	var back := _small_btn("原路撤回大厅", func(): Expedition.retreat())
-	_upd(back, func(x): x.disabled = str(GameState.expedition.get("pending_event", "")) != "")
+	var srch := _small_btn("搜索", func(): Expedition.search_room())
+	_upd(srch, func(x):
+		x.visible = Expedition.room_needs_search(str(GameState.expedition.get("room", "")))
+		x.disabled = not Expedition.can_walk())
+	acts.add_child(srch)
+	var csr := _small_btn("搜索散点", func(): Expedition.search_cache())
+	_upd(csr, func(x): x.visible = Expedition.can_search_cache())
+	acts.add_child(csr)
+	var bk := _small_btn("在这里结算", func(): Expedition.bank())
+	_upd(bk, func(x): x.visible = Expedition.can_bank())
+	acts.add_child(bk)
+	var back := _small_btn("返回", func(): Expedition.retreat())
+	_upd(back, func(x):
+		x.disabled = not Expedition.can_walk()
+		x.tooltip_text = "沿最短路走回结算点（大厅或已清空的楼梯 / 电梯），没有一键回城")
 	acts.add_child(back)
+	var cancel := _small_btn("停下", func(): Expedition.cancel_walk())
+	_upd(cancel, func(x): x.visible = Expedition.is_walking())
+	acts.add_child(cancel)
 	var med := _small_btn("用药", func(): Expedition.use_meds())
 	_upd(med, func(x): x.disabled = Expedition.bag("meds") < 1)
 	acts.add_child(med)
@@ -643,12 +656,15 @@ func _build_room(p: VBoxContainer) -> void:
 		p.add_child(drow)
 
 
+const MapView := preload("res://scripts/ui/map_view.gd")
+
+
+## 大地图（design §6.2）：格子地图 + 悬停说明 + 回程预计消耗 + 图例
 func _build_map_grid() -> Control:
 	var f := str(GameState.expedition.get("floor", "")) if Expedition.active() else _map_floor
 	if f == "" or not Expedition.floor_reachable(f):
 		f = "f1"
 	var mp := DataDB.map(f)
-	var size: Array = mp.get("grid", [4, 3])
 	var box := VBoxContainer.new()
 	var frow := HBoxContainer.new()
 	box.add_child(frow)
@@ -660,32 +676,21 @@ func _build_map_grid() -> Control:
 				var fb := _small_btn(str(DataDB.map(fid).get("name", fid)), func(): _map_floor = fid; _ex_key = "")
 				fb.disabled = fid == f
 				frow.add_child(fb)
-	var g := GridContainer.new()
-	g.columns = int(size[0])
-	box.add_child(g)
-	var cur := str(GameState.expedition.get("room", ""))
-	for y in int(size[1]):
-		for x in int(size[0]):
-			var id := Expedition.room_at(f, x, y)
-			var b := Button.new()
-			b.custom_minimum_size = Vector2(96, 22)
-			if id == "":
-				b.disabled = true
-				b.modulate = Color(1, 1, 1, 0.12)
-				b.text = "墙"
-			else:
-				var st := Expedition.visible_state(id)
-				b.icon = AssetDB.icon("map", st)
-				var named := st != "unknown" or id == cur
-				b.text = ("> " if id == cur else "") + (str(Expedition.room(id).get("name", id)) if named else "？")
-				if not Expedition.room_state(id).get("pile", {}).is_empty():
-					b.text += " ·余"   # 地上还有没拿走的物资
-				var rid := id
-				if Expedition.room(id).has("lock_text"):
-					b.tooltip_text = str(Expedition.room(id)["lock_text"])   # 锁门提示
-				b.pressed.connect(func(): Expedition.move(rid))
-				_upd(b, func(x): x.disabled = not Expedition.can_move(rid))
-			g.add_child(b)
+	var mv = MapView.new()
+	mv.floor_id = f
+	box.add_child(mv)
+	var hov := _label("", C_DIM, FS, true)
+	hov.text = "点击已点亮的格子走过去；方向键 / WASD 走一格"
+	mv.hover_changed.connect(func(t): hov.text = t if t != "" else "点击已点亮的格子走过去；方向键 / WASD 走一格")
+	box.add_child(hov)
+	if Expedition.active() and bool(Expedition.wm_cfg().get("show_return_cost", true)):
+		var rc := _label("", C_ACCENT, FS, true)
+		_upd(rc, func(l):
+			var c: Dictionary = Expedition.return_cost()
+			l.text = "回程预计：%d 格，消耗 %s%s" % [int(c["tiles"]), GameState.format_cost(c["cost"]), "" if bool(c["ok"]) else "（补给不够！）"]
+			l.add_theme_color_override("font_color", C_ACCENT if bool(c["ok"]) else C_WARN))
+		box.add_child(rc)
+	box.add_child(_label("图例：?未知房间  ☠敌人  宝箱=未拿的物资  箱/尸体/柜=散点  楼梯/电梯/大厅=结算点", C_DIM, FS, true))
 	return box
 
 
@@ -934,6 +939,15 @@ func _input(event: InputEvent) -> void:
 	if not TickClock.pause_enabled or not (event is InputEventKey) or not event.pressed or event.echo:
 		return
 	var key := str(DataDB.cfg("time_controls", {}).get("pause_key", "space")) if DataDB.cfg("time_controls", {}) is Dictionary else "space"
+	# 大地图：方向键 / WASD 走一格（design §6.2）
+	if current_tab == "explore" and Expedition.active() and not Expedition.in_combat():
+		var dirs := {KEY_UP: Vector2i(0, -1), KEY_W: Vector2i(0, -1), KEY_DOWN: Vector2i(0, 1), KEY_S: Vector2i(0, 1),
+			KEY_LEFT: Vector2i(-1, 0), KEY_A: Vector2i(-1, 0), KEY_RIGHT: Vector2i(1, 0), KEY_D: Vector2i(1, 0)}
+		var kc: Key = (event as InputEventKey).keycode
+		if dirs.has(kc):
+			Expedition.step_dir(dirs[kc])
+			get_viewport().set_input_as_handled()
+			return
 	if key == "space" and (event as InputEventKey).keycode == KEY_SPACE:
 		TickClock.toggle_pause()
 		get_viewport().set_input_as_handled()

@@ -55,6 +55,7 @@ func _process(_d: float):
 	test_battery_data()
 	test_stage3_rules()
 	test_pause_and_speed()
+	test_world_map()
 	if OS.get_environment("PACING_SEEDS") != "0":
 		test_baton_always()
 	print("")
@@ -1823,3 +1824,175 @@ func test_stage3_rules() -> void:
 		old["game"]["expedition"]["plan"].erase("start")
 		check(SAVE.apply_save(JSON.parse_string(JSON.stringify(old))) and str(GS.expedition["plan"].get("start", "x")) == "", "旧存档没有 plan.start 应能读，缺省为大厅")
 	print("stage3 rules: done")
+
+
+# ================= 大地图（design §6.2 / config.world_map） =================
+func _wm_depart(members: int, food: int, water: int) -> void:
+	var EX = root.get_node("Expedition")
+	_setup_expedition()
+	EX.set_plan_members(members)
+	EX.set_plan_supply("food", food)
+	EX.set_plan_supply("water", water)
+	check(EX.depart("f1"), "大地图：应能出发")
+
+
+func test_world_map() -> void:
+	var EX = root.get_node("Expedition")
+	var wm: Dictionary = DB.cfg("world_map", {})
+	var sz: Array = wm.get("size", [15, 11])
+	# 1) 生成：尺寸、确定性、每个房间都能走到、房间内容位置不变
+	for f in ["f1", "f2", "b1"]:
+		var sig: String = EX.layout_signature(f)
+		var lines := sig.strip_edges().split("\n")
+		check(lines.size() == int(sz[1]) and lines[0].length() == int(sz[0]), "大地图：%s 应为 %s×%s 格" % [f, sz[0], sz[1]])
+		EX._build_tiles()
+		check(EX.layout_signature(f) == sig, "大地图：%s 生成不确定" % f)
+		var start: Vector2i = EX.room_center(str(DB.map(f)["rooms"][0]["id"]))
+		var seen := {start: true}
+		var q := [start]
+		while not q.is_empty():
+			var c: Vector2i = q.pop_front()
+			for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				if EX.tile_kind(f, c + d) != "" and not seen.has(c + d):
+					seen[c + d] = true
+					q.append(c + d)
+		for r in DB.map(f).get("rooms", []):
+			var rid := str(r["id"])
+			check(seen.has(EX.room_center(rid)), "大地图：%s 走不到" % rid)
+			check(EX.tile_room(f, EX.room_center(rid)) == rid, "大地图：%s 中心格应属于该房间" % rid)
+	GS.new_game(4242)
+	var c1 := JSON.stringify(EX.caches("f1"))
+	GS.new_game(4242)
+	check(JSON.stringify(EX.caches("f1")) == c1, "大地图：同一种子的散点应完全相同")
+	var cc: Dictionary = wm.get("caches", {})
+	check(EX.caches("f1").size() == int(cc.get("per_floor", 0)), "大地图：每层散点数应为 %s" % cc.get("per_floor", 0))
+	for c in EX.caches("f1"):
+		check(EX.tile_kind("f1", Vector2i(int(c["x"]), int(c["y"]))) == "corridor", "大地图：散点应在走廊上")
+		check(cc.get("loot_table", []).has(c["loot"]), "大地图：散点物资应来自 loot_table")
+	# 2) 迷雾：半径 reveal_radius（切比雪夫）
+	_wm_depart(1, 20, 20)
+	var r0 := int(wm.get("reveal_radius", 2))
+	var lc: Vector2i = EX.room_center(EX.lobby_id())
+	check(EX.is_revealed("f1", lc + Vector2i(r0, 0)) and EX.is_revealed("f1", lc + Vector2i(r0, -r0)), "迷雾：半径 %d 内应点亮" % r0)
+	check(not EX.is_revealed("f1", lc + Vector2i(r0 + 1, 0)), "迷雾：半径外应还是迷雾")
+	check(not EX.is_revealed("f2", Vector2i(1, 1)), "迷雾：别的楼层不受影响")
+	# 3) 每格耗时 + 每 3 格扣一次补给
+	var ts: float = EX.tile_seconds()
+	var per: int = EX.tiles_per_step()
+	var food0: float = EX.bag("food")
+	EX.move("f1_reception")
+	for i in per - 1:
+		CLOCK.step(ts)
+	check(EX.pos() != lc and is_equal_approx(EX.bag("food"), food0), "补给：前 %d 格不扣补给" % (per - 1))
+	CLOCK.step(ts)
+	var mc: Dictionary = EX.move_cost()
+	check(is_equal_approx(food0 - EX.bag("food"), float(mc.get("food", 0))), "补给：第 %d 格扣一次 %s（实际 %.1f）" % [per, str(mc), food0 - EX.bag("food")])
+	check(EX.in_combat() and str(GS.expedition["room"]) == "f1_reception", "房间：走进接待处第一格就开战")
+	check(EX.revealed_count("f1") > 16, "迷雾：走动后点亮更多格子")
+	print("world map: tile=%ss per_step=%d tiles revealed=%d" % [ts, per, EX.revealed_count("f1")])
+	# 4) 散点：搜索计时、打开状态、拿东西、存档
+	_wm_depart(0, 10, 10)
+	var cs: Dictionary = EX.caches("f1")[0]
+	GS.expedition["pos"] = [int(cs["x"]), int(cs["y"])]
+	GS.expedition["room"] = ""
+	check(EX.can_search_cache(), "散点：站在散点上应能搜索")
+	EX.search_cache()
+	CLOCK.step(float(cc.get("search_seconds", 5)) - 0.5)
+	check(not bool(cs["opened"]), "散点：%s 秒内还没搜完" % cc.get("search_seconds", 5))
+	CLOCK.step(0.6)
+	check(bool(cs["opened"]) and str(EX.pile()) == str(cs["loot"]), "散点：搜完后打开、地上是 loot")
+	roundtrip_check("散点打开后")
+	check(bool(EX.caches("f1")[0]["opened"]), "散点：存档保留打开状态")
+	EX.take_all()
+	check(EX.pile().is_empty(), "散点：东西能拿走")
+	# 5) 没有传送回家：安全屋不能传送；“返回”是走回去
+	for rr in DB.map("f1").get("rooms", []):
+		EX.room_state(str(rr["id"]))["cleared"] = true
+		EX.room_state(str(rr["id"]))["visited"] = true
+		EX.reveal("f1", EX.room_center(str(rr["id"])))
+	GS.expedition["pos"] = [EX.room_center("f1_storage").x, EX.room_center("f1_storage").y]
+	GS.expedition["room"] = "f1_storage"
+	EX.room_state("f1_storage")["cleared"] = true
+	EX.room_state("f1_storage")["visited"] = true
+	check(not EX.return_from_safe_room(), "回程：安全屋不能传送回大厅")
+	check(EX.active(), "回程：安全屋不能传送回大厅")
+	var rc: Dictionary = EX.return_cost()
+	check(int(rc["tiles"]) > 0, "回程：应显示回程格数")
+	check(EX.retreat() and EX.active() and EX.is_walking(), "回程：返回应开始走路，而不是直接回家")
+	var guard := 0
+	while EX.active() and guard < 400:
+		CLOCK.step(0.5)
+		guard += 1
+	check(not EX.active() and guard * 0.5 >= float(rc["tiles"]) * ts - 0.01, "回程：走 %d 格后才回到大厅（用了 %.1f 秒）" % [int(rc["tiles"]), guard * 0.5])
+	# 6) 补给耗尽死在外面：带出去的队员全部死亡；战斗全灭仍按旧规则
+	var sw: Dictionary = wm.get("on_starve_wipe", {})
+	_wm_depart(2, 0, 0)
+	GS.add_resource("card_blue", 1)
+	var pop0: int = GS.population
+	GS.expedition["hero"]["hp"] = 1.0
+	for m in GS.expedition["team"]:
+		m["hp"] = 50.0
+	GS.expedition["backpack"] = {"scrap": 5.0}
+	EX.move("f1_hall_a")
+	for i in 40:
+		CLOCK.step(0.5)
+		if not EX.active():
+			break
+	check(not EX.active(), "断补给：主角倒下应结束探险")
+	if bool(sw.get("all_members_die", true)):
+		check(GS.population == pop0 - 2, "断补给：带出去的 2 名队员（HP 还很多）应全部死亡（人口 %d → %d）" % [pop0, GS.population])
+	check(is_equal_approx(float(GS.expedition["hero"]["hp"]), float(sw.get("hero_hp", 1))), "断补给：主角 HP = hero_hp")
+	check(EX.backpack().is_empty(), "断补给：背包清空")
+	check(GS.has_item("card_blue"), "断补给：关键道具保留")
+	check(int(EX.stats().get("trips_starved", 0)) >= 1, "断补给：统计应记一次")
+	_wm_depart(2, 10, 10)
+	pop0 = GS.population
+	EX.start_combat(["rats"], false)
+	check(GS.expedition["team"].size() == 2, "战斗全灭：应有 2 名队员")
+	GS.expedition["hero"]["hp"] = 0.5
+	EX._damage_hero(5.0)
+	check(not EX.active() and GS.population == pop0, "战斗全灭：活着的队员按旧规则回来（人口 %d → %d）" % [pop0, GS.population])
+	# 7) 暂停 / 倍速：行进也受影响
+	_wm_depart(0, 10, 10)
+	EX.move("f1_reception")
+	CLOCK.set_paused(true)
+	var p0: Vector2i = EX.pos()
+	for i in 40:
+		CLOCK.advance_real(0.5)
+	check(EX.pos() == p0, "暂停：行进应停住")
+	CLOCK.set_paused(false)
+	CLOCK.set_speed(5)
+	for i in 3:
+		CLOCK.advance_real(ts / 5.0 / 3.0 + 0.001)
+	check(EX.pos() != p0, "倍速 5x：%.1f 秒真实时间就该走完一格" % (ts / 5.0))
+	CLOCK.set_speed(1)
+	# 8) 走到一半存档 / 读档：继续走的结果一样
+	_wm_depart(1, 20, 20)
+	EX.move("f1_reception")
+	CLOCK.step(ts * 1.5)
+	roundtrip_check("行进中")
+	var mid: Dictionary = SAVE.build_save()
+	CLOCK.step(ts * 2.0)
+	var a_state := JSON.stringify([GS.expedition["pos"], GS.expedition["room"], EX.in_combat(), EX.bag("food")])
+	SAVE.apply_save(JSON.parse_string(JSON.stringify(mid)))
+	CLOCK.step(ts * 2.0)
+	var b_state := JSON.stringify([GS.expedition["pos"], GS.expedition["room"], EX.in_combat(), EX.bag("food")])
+	check(a_state == b_state, "行进中存档：读档后继续走应得到同样结果（%s vs %s）" % [a_state, b_state])
+	# 9) 旧存档迁移：按房间的进度映射到格子
+	_wm_depart(1, 20, 20)
+	EX.room_state("f1_hall_a")["visited"] = true
+	EX.room_state("f1_hall_a")["cleared"] = true
+	GS.expedition["room"] = "f1_hall_a"
+	GS.expedition["floor"] = "f1"
+	var old: Dictionary = JSON.parse_string(JSON.stringify(SAVE.build_save()))
+	for k in ["fog", "pos", "caches", "tiles", "stats", "resume", "world_seed", "search", "trip_starved"]:
+		old["game"]["expedition"].erase(k)
+	old["game"]["expedition"]["walk"] = {"to": "f1_canteen", "t": 2.0, "dur": 8.0}
+	check(SAVE.apply_save(old), "旧存档：应能读")
+	check(EX.room_state("f1_hall_a")["cleared"], "旧存档：清空的房间保持清空")
+	check(EX.is_revealed("f1", EX.room_center("f1_hall_a")) and EX.is_revealed("f1", EX.room_center(EX.lobby_id())), "旧存档：走过的房间点亮")
+	check(EX.pos() == EX.room_center("f1_hall_a"), "旧存档：队伍在当前房间中心格")
+	check(EX.is_walking() and str(EX.walk_path()[-1]) == str(["f1", EX.room_center("f1_canteen").x, EX.room_center("f1_canteen").y]), "旧存档：旧的行进转成格子路径")
+	check(EX.caches("f1").size() == int(cc.get("per_floor", 0)), "旧存档：散点补生成")
+	CLOCK.from_dict({})
+	print("world map: done (starve wipe %s, caches %d/floor)" % [str(sw), int(cc.get("per_floor", 0))])
