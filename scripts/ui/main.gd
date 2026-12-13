@@ -40,6 +40,9 @@ var job_rows: Dictionary = {}
 var res_labels: Dictionary = {}
 var key_label: Label
 var log_box: VBoxContainer
+var mid_panel: Control
+var right_panel: Control
+var cols_box: HBoxContainer
 var event_panel: PanelContainer
 var credits_panel: PanelContainer
 var event_label: Label
@@ -181,7 +184,7 @@ func _build_layout() -> void:
 	objective_label = _label("", C_ACCENT)
 	objective_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	objective_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	stage_box.add_child(objective_label)
+	objective_label = _label("", C_ACCENT)
 	btn_pause = Button.new()
 	btn_pause.text = "暂停"
 	btn_pause.tooltip_text = "暂停 / 继续（空格）"
@@ -258,6 +261,8 @@ func _build_layout() -> void:
 	ending_panel.visible = false
 	outer.add_child(ending_panel)
 
+	# 目标单独一行，整行宽度，换行从左边开始
+	outer.add_child(objective_label)
 	var cols := HBoxContainer.new()
 	cols.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	cols.add_theme_constant_override("separation", 6)
@@ -322,6 +327,9 @@ func _build_layout() -> void:
 	var rs := ScrollContainer.new()
 	rs.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	right.add_child(rs)
+	mid_panel = mid
+	right_panel = right
+	cols_box = cols
 	log_box = VBoxContainer.new()
 	log_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	rs.add_child(log_box)
@@ -455,16 +463,22 @@ func _rebuild_explore() -> void:
 	if Expedition.in_combat():
 		_build_combat(p)
 		return
-	var hp_l := _label("", C_ACCENT)
+	var hp_l := _label("", C_ACCENT, FS, true)
 	_upd(hp_l, func(l): l.text = _team_status())
-	p.add_child(hp_l)
+	map_side = null
 	if not Expedition.active():
+		p.add_child(hp_l)
 		_build_prepare(p)
 		p.add_child(_build_map_grid())
 	else:
-		p.add_child(_build_map_grid())   # 探险中地图放最上面
-		_build_room(p)
-	if not GameState.lore_fragments.is_empty():
+		# 探险中：状态和操作放到地图右边，地图尽量靠上
+		var holder := _build_map_grid()
+		p.add_child(holder)
+		if map_side != null:
+			map_side.add_child(hp_l)
+			map_side.move_child(hp_l, 0)
+			_build_room(map_side)
+	if not GameState.lore_fragments.is_empty() and not Expedition.active():
 		p.add_child(_label("剧情碎片 %d / %d（全文见“档案”页）" % [GameState.lore_fragments.size(), DataDB.lore_count()], C_DIM))
 
 
@@ -679,20 +693,81 @@ func _build_map_grid() -> Control:
 				frow.add_child(fb)
 	var mv = MapView.new()
 	mv.floor_id = f
-	box.add_child(mv)
-	var hov := _label("", C_DIM, FS, true)
-	hov.text = "点击已点亮的格子走过去；方向键 / WASD 走一格"
-	mv.hover_changed.connect(func(t): hov.text = t if t != "" else "点击已点亮的格子走过去；方向键 / WASD 走一格")
-	box.add_child(hov)
+	var mcol := VBoxContainer.new()
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	box.add_child(row)
+	row.add_child(mcol)
+	mcol.add_child(mv)
+	# 地图右边：回程消耗、图例（探险中还有物资和日志）
+	var side := VBoxContainer.new()
+	side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(side)
+	map_side = side
 	if Expedition.active() and bool(Expedition.wm_cfg().get("show_return_cost", true)):
 		var rc := _label("", C_ACCENT, FS, true)
 		_upd(rc, func(l):
 			var c: Dictionary = Expedition.return_cost()
-			l.text = "回程预计：%d 格，消耗 %s%s" % [int(c["tiles"]), GameState.format_cost(c["cost"]), "" if bool(c["ok"]) else "（补给不够！）"]
+			var cost: Dictionary = c["cost"]
+			l.text = "回程预计：%d 格，食物 %s，净水 %s（%s）" % [int(c["tiles"]), GameState._fmt(float(cost.get("food", 0))), GameState._fmt(float(cost.get("water", 0))),
+				"补给够" if bool(c["ok"]) else "补给不够！"]
 			l.add_theme_color_override("font_color", C_ACCENT if bool(c["ok"]) else C_WARN))
-		box.add_child(rc)
-	box.add_child(_label("图例：?未知房间  ☠敌人  宝箱=未拿的物资  箱/尸体/柜=散点  楼梯/电梯/大厅=结算点", C_DIM, FS, true))
+		side.add_child(rc)
+		var have := _label("", C_TEXT, FS, true)
+		_upd(have, func(l): l.text = "背包：食物 %s，净水 %s" % [GameState._fmt(Expedition.bag("food")), GameState._fmt(Expedition.bag("water"))])
+		side.add_child(have)
+	side.add_child(_legend(mv))
+	if Expedition.active():
+		side.add_child(_label("日志", C_ACCENT))
+		var ls := ScrollContainer.new()
+		ls.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		ls.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		ls.custom_minimum_size = Vector2(0, 44)
+		side.add_child(ls)
+		var lb := VBoxContainer.new()
+		lb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		ls.add_child(lb)
+		map_log_box = lb
+		_fill_map_log()
+	var hov := _label("", C_DIM, FS, true)
+	hov.text = MAP_HINT
+	hov.custom_minimum_size = Vector2(mv.custom_minimum_size.x, 0)
+	mv.hover_changed.connect(func(t): hov.text = t if t != "" else MAP_HINT)
+	mcol.add_child(hov)
 	return box
+
+
+const MAP_HINT := "点击已点亮的格子走过去；方向键 / WASD 走一格"
+var map_log_box: VBoxContainer
+var map_side: VBoxContainer
+
+
+func _fill_map_log() -> void:
+	if map_log_box == null or not is_instance_valid(map_log_box):
+		return
+	for c in map_log_box.get_children():
+		c.queue_free()
+	var lines: Array = GameState.log_lines
+	for i in range(maxi(0, lines.size() - 30), lines.size()):
+		map_log_box.add_child(_label(str(lines[i]), C_TEXT if i >= lines.size() - 3 else C_DIM, FS, true))
+
+
+## 图例：用真实图块
+func _legend(mv) -> Control:
+	var g := GridContainer.new()
+	g.columns = 6   # 每项 = 图标 + 文字，3 项一行
+	var items := [["room_unknown", "未知房间"], ["enemy_marker", "敌人"], ["boss_marker", "首领"], ["loot", "地上物资"],
+		["cache_box", "散点：箱子"], ["cache_body", "散点：尸体"], ["cache_cabinet", "散点：柜子"],
+		["exit_lobby", "大厅（结算点）"], ["exit_elevator", "电梯"], ["exit_stairs", "楼梯"], ["safe_room", "安全屋"], ["team_marker", "队伍"]]
+	for it in items:
+		var tr := TextureRect.new()
+		tr.texture = mv.tex(str(it[0]))
+		tr.custom_minimum_size = Vector2(16, 16)
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		tr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		g.add_child(tr)
+		g.add_child(_label(str(it[1]), C_DIM))
+	return g
 
 
 func _build_combat(p: VBoxContainer) -> void:
@@ -855,6 +930,7 @@ func _refresh() -> void:
 
 	_refresh_event()
 	_refresh_explore()
+	_update_map_layout()
 
 
 func _refresh_event() -> void:
@@ -886,6 +962,7 @@ func _refresh_event() -> void:
 
 
 func _rebuild_log() -> void:
+	_fill_map_log()
 	for c in log_box.get_children():
 		c.queue_free()
 	var i := 0
@@ -959,3 +1036,16 @@ func _reset() -> void:
 	TickClock.from_dict({})
 	GameState.new_game()
 	_rebuild_log()
+
+
+## 探险页显示地图时：左右两栏（物资、日志）收起，探险页占满宽度；物资和日志放到地图右边
+func map_mode() -> bool:
+	return current_tab == "explore" and not Expedition.in_combat()
+
+
+func _update_map_layout() -> void:
+	if mid_panel == null:
+		return
+	var m := map_mode()
+	mid_panel.visible = not m
+	right_panel.visible = not m

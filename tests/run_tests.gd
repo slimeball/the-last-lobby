@@ -56,6 +56,7 @@ func _process(_d: float):
 	test_stage3_rules()
 	test_pause_and_speed()
 	test_world_map()
+	test_starve_walk_wipe()
 	if OS.get_environment("PACING_SEEDS") != "0":
 		test_baton_always()
 	print("")
@@ -1018,6 +1019,10 @@ func test_playthrough(seconds: int, patched: bool, write_report: bool, seed: int
 	reached.erase("ENDING_SAVED")
 	var res := {"seed": seed, "seconds": seconds, "reached": reached, "reached_pop": reached_pop, "peak_pop": peak_pop,
 		"max_stall": max_stall, "stall_at": stall_at, "trips": trips, "wipes": wipes, "end_t": t,
+		"home_food_min": int(EX.stats().get("home_food_min", -1)), "home_water_min": int(EX.stats().get("home_water_min", -1)),
+		"home_food_avg": float(EX.stats().get("home_food_sum", 0)) / maxf(1.0, float(EX.stats().get("trips_returned", 0))),
+		"home_water_avg": float(EX.stats().get("home_water_sum", 0)) / maxf(1.0, float(EX.stats().get("trips_returned", 0))),
+		"trips_returned": int(EX.stats().get("trips_returned", 0)),
 		"starved": int(EX.stats().get("trips_starved", 0)), "out_of_supply": int(EX.stats().get("trips_out_of_supply", 0)), "member_deaths": int(EX.stats().get("member_deaths", 0)),
 		"lore": GS.lore_fragments.size(), "pop": GS.population, "gen": int(GS.generator["level"]),
 		"floors_saved": floor_saved.keys(), "weapons": GS.expedition["hero"]["weapons"].duplicate(), "armor": str(GS.expedition["hero"]["armor"]),
@@ -1118,7 +1123,7 @@ func _pacing_line(res: Dictionary) -> String:
 
 func write_pacing_seeds(all: Array) -> void:
 	var md := "# 多种子节奏表（脚本玩家，策划正式数据）\n\n时间单位：分钟（累计）；“自身”= 该层自己的时长。生成：tests/run_tests.gd\n\n"
-	md += "| 种子 | P1 | P2 | P3 | 1F 自身 | 2F 自身 | B1 自身 | 臃肿者 | 德克主任 | 零号 | 结局 | 人口(结局) | 出发 | 全灭 | 最长卡关(秒) | 回程断补给死亡 | 途中断过补给 | 队员阵亡 |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n"
+	md += "| 种子 | P1 | P2 | P3 | 1F 自身 | 2F 自身 | B1 自身 | 臃肿者 | 德克主任 | 零号 | 结局 | 人口(结局) | 出发 | 全灭 | 最长卡关(秒) | 回程断补给死亡 | 途中断过补给 | 队员阵亡 | 到家剩食物 最少/平均 | 到家剩净水 最少/平均 |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n"
 	var js := []
 	for res in all:
 		var r: Dictionary = res["reached"]
@@ -1126,7 +1131,7 @@ func write_pacing_seeds(all: Array) -> void:
 		var own_s := []
 		for k in ["F1", "F2", "B1"]:
 			own_s.append("—" if o[k] == null else "%.1f" % float(o[k]))
-		md += "| %d | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %d | %d | %d | %.0f | %d | %d | %d |\n" % [int(res["seed"]), _fmt_min(r, "P1"), _fmt_min(r, "P2"), _fmt_min(r, "P3"), own_s[0], own_s[1], own_s[2], _fmt_min(r, "F1_boss"), _fmt_min(r, "F2_boss"), _fmt_min(r, "B1_boss"), _fmt_min(r, "P6"), int(res["pop"]), int(res["trips"]), int(res["wipes"]), float(res["max_stall"]), int(res["starved"]), int(res["out_of_supply"]), int(res["member_deaths"])]
+		md += "| %d | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %d | %d | %d | %.0f | %d | %d | %d | %d / %.1f | %d / %.1f |\n" % [int(res["seed"]), _fmt_min(r, "P1"), _fmt_min(r, "P2"), _fmt_min(r, "P3"), own_s[0], own_s[1], own_s[2], _fmt_min(r, "F1_boss"), _fmt_min(r, "F2_boss"), _fmt_min(r, "B1_boss"), _fmt_min(r, "P6"), int(res["pop"]), int(res["trips"]), int(res["wipes"]), float(res["max_stall"]), int(res["starved"]), int(res["out_of_supply"]), int(res["member_deaths"]), int(res["home_food_min"]), float(res["home_food_avg"]), int(res["home_water_min"]), float(res["home_water_avg"])]
 		js.append(_pacing_json(res))
 	md += "\n下限：1F %.1f / 2F %.1f / B1 %.1f 分钟；卡关上限 %.0f 秒（config.pacing）。\n" % [pacing_threshold("f1_min_minutes", DEFAULT_F1_MIN_MINUTES), pacing_threshold("f2_min_minutes", 11.0), pacing_threshold("b1_min_minutes", 11.0), pacing_threshold("boss_stall_max_seconds", DEFAULT_BOSS_STALL_MAX_SECONDS)]
 	_write_text(PACING_SEEDS_MD, md)
@@ -1798,24 +1803,27 @@ func test_stage3_rules() -> void:
 	check(EX.depart("f1") and str(GS.expedition["room"]) == EX.lobby_id(), "出发点：默认从大厅出发")
 	var lobby_cost: float = lobby_food_before - GS.res("food")
 	EX.go_home("测试")
-	for id in ["f1_stairs", "f2_stairs"]:
+	for id in ["f1_stairs", "f2_stairs", "f2_elevator"]:
 		EX.room_state(id)["visited"] = true
 		EX.room_state(id)["cleared"] = true
 	var opts: Array = EX.start_options()
-	check(opts.has("f1_stairs") and opts.has("f2_stairs") and opts.has(EX.lobby_id()) and not opts.has("f2_elevator"), "出发点：清空的楼梯房间应出现在选项里：%s" % str(opts))
-	check(EX.set_plan_start("f2_stairs"), "出发点：应能选 f2_stairs")
+	# 12-13 数据：expedition_start.entries = ["f1_lobby", "cleared_elevator"]，楼梯不能出发
+	check(opts.has("f2_elevator") and opts.has(EX.lobby_id()) and not opts.has("f2_stairs") and not opts.has("f1_stairs"), "出发点：清空的电梯应出现在选项里、楼梯不行：%s" % str(opts))
+	check(not EX.set_plan_start("f2_stairs"), "出发点：楼梯不能选")
+	check(EX.set_plan_start("f2_elevator"), "出发点：应能选 f2_elevator")
 	EX.set_plan_members(3)
 	check(int(EX.plan()["members"]) == mini(3, EX.available_members()), "出发点：队员上限按出发楼层（f2）= %d" % EX.max_members("f2"))
 	EX.set_plan_supply("food", 4)
 	EX.set_plan_supply("water", 4)
 	var f2_before: float = GS.res("food")
 	check(EX.depart("f1"), "出发点：应能从 f2_stairs 出发")
-	check(str(GS.expedition["room"]) == "f2_stairs" and str(GS.expedition["floor"]) == "f2", "出发点：应落在 2 楼楼梯间")
+	check(str(GS.expedition["room"]) == "f2_elevator" and str(GS.expedition["floor"]) == "f2", "出发点：应落在 2 楼电梯")
 	check(is_equal_approx(f2_before - GS.res("food"), lobby_cost), "出发点：补给花费应与从大厅出发相同（%s vs %s）" % [f2_before - GS.res("food"), lobby_cost])
 	roundtrip_check("从 2 楼出发后")
-	check(str(GS.expedition["plan"]["start"]) == "f2_stairs" and str(GS.expedition["floor"]) == "f2", "出发点：存档往返后 plan.start / floor 应保留")
-	# v0.2：从 2 楼楼梯间出发，楼梯间本身就是结算点
-	check(EX.at_bank_point() and EX.return_cost()["tiles"] == 0, "出发点：站在出发的楼梯间时回程为 0 格")
+	check(str(GS.expedition["plan"]["start"]) == "f2_elevator" and str(GS.expedition["floor"]) == "f2", "出发点：存档往返后 plan.start / floor 应保留")
+	# 当前结算规则：已清空的楼梯 / 电梯都算结算点
+	check(EX.at_bank_point() and EX.return_cost()["tiles"] == 0, "出发点：站在出发的电梯时回程为 0 格")
+	check(EX.bank_rooms().has("f2_stairs"), "结算点：当前规则下已清空的楼梯也算结算点")
 	EX.go_home("测试")
 	GS.expedition["plan"]["start"] = "b1_elevator"
 	check(EX.plan_start() == EX.lobby_id(), "出发点：选择失效（没清空）时退回大厅")
@@ -1900,7 +1908,11 @@ func test_world_map() -> void:
 	CLOCK.step(float(cc.get("search_seconds", 5)) - 0.5)
 	check(not bool(cs["opened"]), "散点：%s 秒内还没搜完" % cc.get("search_seconds", 5))
 	CLOCK.step(0.6)
-	check(bool(cs["opened"]) and str(EX.pile()) == str(cs["loot"]), "散点：搜完后打开、地上是 loot")
+	# caches.pickup = auto_overflow_on_ground：直接进背包，放不下的留在地上
+	var in_bag := true
+	for k in cs["loot"]:
+		in_bag = in_bag and EX.bag(str(k)) + 0.001 >= float(cs["loot"][k])
+	check(bool(cs["opened"]) and in_bag and EX.pile().is_empty(), "散点：搜完后打开，东西直接进背包（背包 %s，地上 %s）" % [str(EX.backpack()), str(EX.pile())])
 	roundtrip_check("散点打开后")
 	check(bool(EX.caches("f1")[0]["opened"]), "散点：存档保留打开状态")
 	EX.take_all()
@@ -1996,3 +2008,73 @@ func test_world_map() -> void:
 	check(EX.caches("f1").size() == int(cc.get("per_floor", 0)), "旧存档：散点补生成")
 	CLOCK.from_dict({})
 	print("world map: done (starve wipe %s, caches %d/floor)" % [str(sw), int(cc.get("per_floor", 0))])
+
+
+## g-4：故意带很少的补给出发，一直往外走直到饿倒，检查断补给全灭
+func test_starve_walk_wipe() -> void:
+	var EX = root.get_node("Expedition")
+	var sw: Dictionary = DB.cfg("world_map", {}).get("on_starve_wipe", {})
+	_wm_depart(2, 1, 1)
+	var members_out: int = GS.expedition["team"].size()
+	check(members_out == 2, "断补给走路：应带 2 名队员出发")
+	var pop0: int = GS.population
+	GS.add_resource("card_blue", 1)
+	# 只看走路断补给：把这一层房间里的敌人都当作已打倒，避免先在战斗里倒下
+	for rid in EX.layout("f1").keys() if EX.has_method("layout") else []:
+		EX.room_state(str(rid))["defeated"] = true
+	for rr in DB.map("f1").get("rooms", []):
+		EX.room_state(str(rr["id"]))["defeated"] = true
+	# 背包里放点战利品，检查会被清掉
+	GS.expedition["backpack"]["scrap"] = 3.0
+	var steps := 0
+	var route := ["f1_reception", "f1_dorm", "f1_storage", "f1_dorm", "f1_kitchen", "f1_canteen", "f1_hall_a", "f1_canteen"]
+	var guard := 0
+	while EX.active() and guard < 4000:
+		guard += 1
+		if EX.in_combat():
+			if float(GS.expedition["hero"]["hp"]) < EX.hero_max_hp() * 0.5:
+				EX.use_meds()
+			var best := ""
+			for w in EX.hero_weapons():
+				if EX.can_attack(w):
+					best = w
+					break
+			if best != "":
+				EX.attack(best)
+			CLOCK.step(0.5)
+			continue
+		if not GS.pending_event.is_empty():
+			for ci in GS.event_choices().size():
+				if GS.choose_event(ci):
+					break
+			CLOCK.step(0.5)
+			continue
+		if not EX.busy() and not EX.room_event_choices().is_empty():
+			for ci in EX.room_event_choices().size():
+				if EX.choose_room_event(ci):
+					break
+			CLOCK.step(0.5)
+			continue
+		if not EX.busy():
+			EX.take_all()
+			var goal: String = route[steps % route.size()]
+			steps += 1
+			if not EX.move(goal) and str(GS.expedition["room"]) == goal:
+				continue
+		CLOCK.step(0.5)
+	check(not EX.active(), "断补给走路：队伍应因补给耗尽倒下（走了 %d 次）" % guard)
+	check(int(EX.stats().get("trips_starved", 0)) >= 1, "断补给走路：应记为断补给全灭")
+	if bool(sw.get("all_members_die", true)):
+		# 人口会因为外面有人来投靠而变化，所以按阵亡数和花名册判断
+		check(int(EX.stats().get("member_deaths", 0)) == members_out, "断补给走路：出去的队员应全部死亡（阵亡 %d）" % int(EX.stats().get("member_deaths", 0)))
+		var left := 0
+		for m in EX.roster():
+			if int(m.get("id", -1)) in [1, 2]:
+				left += 1
+		check(left == 0, "断补给走路：出去的队员不应再在花名册里")
+	check(EX.backpack().is_empty(), "断补给走路：背包应清空")
+	check(is_equal_approx(float(GS.expedition["hero"]["hp"]), float(sw.get("hero_hp", 1))), "断补给走路：主角应在大厅，HP = %s" % sw.get("hero_hp", 1))
+	check(not EX.active() and str(GS.expedition.get("floor", "")) == "", "断补给走路：主角应回到大厅")
+	check(GS.has_item("card_blue"), "断补给走路：关键道具保留")
+	CLOCK.from_dict({})
+	print("starve walk wipe: done (members out %d, pop %d -> %d)" % [members_out, pop0, GS.population])

@@ -10,11 +10,16 @@ var _blink := 0.0
 var _tex := {}
 
 
+var scale_n := 1
+
+
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	var s: Vector2i = Expedition.map_size()
-	custom_minimum_size = Vector2(s.x * T, s.y * T)
+	custom_minimum_size = Vector2(s.x * T * scale_n, s.y * T * scale_n)
 	size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 
 
 func tex(id: String) -> Texture2D:
@@ -37,7 +42,7 @@ func _process(dt: float) -> void:
 func _put(v: Vector2i, id: String) -> void:
 	var t := tex(id)
 	if t != null:
-		draw_texture(t, Vector2(v.x * T, v.y * T))
+		draw_texture_rect(t, Rect2(v.x * T * scale_n, v.y * T * scale_n, T * scale_n, T * scale_n), false)
 
 
 func _room_tile(f: String, rid: String, v: Vector2i) -> String:
@@ -102,17 +107,17 @@ func _draw() -> void:
 				_put(Vector2i(int(p[1]), int(p[2])), "path_dot")
 		_put(Expedition.pos(), "team_marker" if fmod(_blink, 1.0) < 0.5 else "team_marker_blink")
 	if hover.x >= 0:
-		draw_rect(Rect2(hover.x * T, hover.y * T, T, T), Color(1, 1, 1, 0.5), false, 1.0)
+		draw_rect(Rect2(hover.x * T * scale_n, hover.y * T * scale_n, T * scale_n, T * scale_n), Color(1, 1, 1, 0.5), false, float(scale_n))
 
 
 func _gui_input(e: InputEvent) -> void:
 	if e is InputEventMouseMotion:
-		var v := Vector2i(int(e.position.x) / T, int(e.position.y) / T)
+		var v := Vector2i(int(e.position.x) / (T * scale_n), int(e.position.y) / (T * scale_n))
 		if v != hover:
 			hover = v
 			hover_changed.emit(describe(v))
 	elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
-		var v := Vector2i(int(e.position.x) / T, int(e.position.y) / T)
+		var v := Vector2i(int(e.position.x) / (T * scale_n), int(e.position.y) / (T * scale_n))
 		Expedition.walk_to(floor_id, v)
 		accept_event()
 

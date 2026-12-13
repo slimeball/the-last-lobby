@@ -71,6 +71,8 @@ func _simulate() -> void:
 		_begin([["combat", "explore"]])
 	elif not done.has("map_f1_early") and ex.active() and str(gs.expedition.get("floor", "")) == "f1" and int(gs.expedition.get("tiles", 0)) >= 2 and not ex.in_combat():
 		_begin([["map_f1_early", "explore"]])
+	elif not done.has("map_f1_mid") and ex.active() and str(gs.expedition.get("floor", "")) == "f1" and ex.revealed_count("f1") >= 70 and not ex.in_combat() and not ex.busy():
+		_begin([["map_f1_mid", "explore"]])
 	elif not done.has("explore_room") and combat_done and ex.active() and not ex.in_combat() and not ex.busy():
 		_begin([["explore_room", "explore"]])
 	elif not done.has("start") and not ex.active() and ex.start_options().size() > 1:
@@ -132,7 +134,7 @@ func _shot(n: String) -> void:
 
 
 func _finish() -> void:
-	for n in ["lobby", "survivors", "explore_prepare", "map_f1_early", "combat", "explore_room", "start", "f2", "b1", "lore", "ending"]:
+	for n in ["lobby", "survivors", "explore_prepare", "map_f1_early", "map_f1_mid", "combat", "explore_room", "start", "f2", "b1", "lore", "ending"]:
 		if not done.has(n):
 			print("MISSING ", n)
 	print("PLAYTHROUGH SHOTS DONE t=%.1f" % t)

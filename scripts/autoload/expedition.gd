@@ -188,7 +188,13 @@ func start_options() -> Array:
 		return out
 	for e in es.get("entries", []):
 		var token := str(e)
-		if token == "stair_or_elevator_room_cleared":
+		if token == "cleared_elevator":
+			for f in STAGE_FLOORS:
+				for r in DataDB.map(f).get("rooms", []):
+					var id := str(r["id"])
+					if r.has("exit_to") and "elevator" in id and not bool(r.get("base", false)) and room_state(id)["cleared"] and floor_reachable(f) and not out.has(id):
+						out.append(id)
+		elif token == "stair_or_elevator_room_cleared":
 			for f in STAGE_FLOORS:
 				for r in DataDB.map(f).get("rooms", []):
 					var id := str(r["id"])
@@ -429,6 +435,9 @@ func go_home(reason: String = "") -> void:
 		var got := GameState.add_resource(k, amt)
 		if amt - got > 0.05:
 			lost.append("%s %s" % [DataDB.display_name(k), GameState._fmt(amt - got)])
+	# g-4：到家时背包里剩的补给（卸货之前记）
+	for k in ["food", "water"]:
+		ex()["home_" + k] = int(floor(bag(k) + 0.001))
 	ex()["backpack"] = {}
 	_end_trip("returned")
 	ex()["team"] = []
@@ -769,7 +778,8 @@ func path_home() -> Array:
 	var start := str(ex().get("room", ""))
 	var best := []
 	var found := false
-	for id in start_options():
+	# 回家点按当前结算规则（bank_rooms），不按出发点
+	for id in bank_rooms():
 		if str(id) == start:
 			return []
 		var p := find_path(start, str(id), true)
@@ -1527,9 +1537,45 @@ func cost_for_tiles(n: int) -> Dictionary:
 
 
 ## 回程：走到最近的结算点（大厅，或可作为出发点的已清空楼梯 / 电梯中心格）的最短路径
+## 结算点（回家点）房间：只在这里读一次配置。
+## world_map.home_points 没写时沿用当前规则：大厅 + 已清空的楼梯 / 电梯（= start_options()）。
+## 以后要改成别的组合，只改这一处读到的数据：
+##   "cleared_stairs_or_elevator" = 已清空的楼梯和电梯；"cleared_elevator" = 只算已清空的电梯；具体房间 id 也可以。
+## 注意：config 现在写的是 ["f1_lobby", "cleared_elevator"]（楼梯不算），但用户尚未确认改规则，
+## 所以 BANK_FROM_CONFIG 暂为 false，仍按当前规则。
+const BANK_FROM_CONFIG := false
+
+
+func bank_rooms() -> Array:
+	var hp = wm_cfg().get("home_points", null)
+	if not BANK_FROM_CONFIG or not (hp is Array):
+		# 当前规则：大厅 + 已清空的楼梯 / 电梯（不受 expedition_start 改动影响）
+		var keep := [lobby_id()]
+		for f in STAGE_FLOORS:
+			for r in DataDB.map(f).get("rooms", []):
+				var id := str(r["id"])
+				if r.has("exit_to") and not bool(r.get("base", false)) and room_state(id)["cleared"] and floor_reachable(f) and not keep.has(id):
+					keep.append(id)
+		return keep
+	var out := []
+	for e in hp:
+		var token := str(e)
+		if token == "cleared_stairs_or_elevator" or token == "cleared_elevator":
+			for f in STAGE_FLOORS:
+				for r in DataDB.map(f).get("rooms", []):
+					var id := str(r["id"])
+					if r.has("exit_to") and not bool(r.get("base", false)) and room_state(id)["cleared"] and floor_reachable(f) and not out.has(id):
+						if token == "cleared_elevator" and not ("elevator" in id):
+							continue
+						out.append(id)
+		elif DataDB.room_floor(token) != "" and not out.has(token):
+			out.append(token)
+	return out
+
+
 func bank_goals() -> Dictionary:
 	var g := {}
-	for id in start_options():
+	for id in bank_rooms():
 		var f := DataDB.room_floor(str(id))
 		if bool(room(str(id)).get("base", false)):
 			for v in _tiles.get(f, {}):
@@ -1632,7 +1678,15 @@ func _finish_search() -> void:
 		c["opened"] = true
 		c["pile"] = (c["loot"] as Dictionary).duplicate()
 		AssetDB.play_sfx("cache_open")
-		GameState.add_log("翻了翻，找到：%s。" % (GameState.format_cost(c["pile"]) if not c["pile"].is_empty() else "什么也没有"))
+		var found: Dictionary = (c["pile"] as Dictionary).duplicate()
+		# config.world_map.caches.pickup = "auto_overflow_on_ground"：直接进背包，放不下的留在地上
+		if str(wm_cfg().get("caches", {}).get("pickup", "")) == "auto_overflow_on_ground":
+			for k in found:
+				var got := take(str(k))
+				if got > 0.0:
+					found[k] = float(found[k])
+		GameState.add_log("翻了翻，找到：%s。%s" % [GameState.format_cost(found) if not found.is_empty() else "什么也没有",
+			"（放不下的留在地上）" if not (c["pile"] as Dictionary).is_empty() else ""])
 	else:
 		_on_cleared(str(sr["room"]))
 
@@ -1649,6 +1703,12 @@ func _stat(k: String, n: int = 1) -> void:
 
 func _end_trip(kind: String) -> void:
 	_stat("trips_" + kind)
+	if kind == "returned":   # g-4：到家时背包里剩的补给
+		for k in ["food", "water"]:
+			var v := int(ex().get("home_" + k, floor(bag(k) + 0.001)))
+			_stat("home_" + k + "_sum", v)
+			var mk: String = "home_" + k + "_min"
+			stats()[mk] = v if not stats().has(mk) else mini(int(stats()[mk]), v)
 	if bool(ex().get("trip_starved", false)):
 		_stat("trips_out_of_supply")
 	ex()["trip_starved"] = false

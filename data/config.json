@@ -62,7 +62,7 @@
     "from": "any_cleared_entry",
     "entries": [
       "f1_lobby",
-      "stair_or_elevator_room_cleared"
+      "cleared_elevator"
     ],
     "supply_cost": "normal"
   },
@@ -74,7 +74,7 @@
       11
     ],
     "reveal_radius": 2,
-    "tile_seconds": 3,
+    "tile_seconds": 2,
     "tiles_per_supply_step": 3,
     "no_supply_damage_per_supply_step": 2,
     "show_return_cost": true,
@@ -101,14 +101,21 @@
         {
           "meds": 1
         }
-      ]
+      ],
+      "pickup": "auto_overflow_on_ground"
     },
     "on_starve_wipe": {
       "lose_backpack": true,
       "all_members_die": true,
       "hero_hp": 1,
       "keep_key_items": true
-    }
+    },
+    "home_points": [
+      "f1_lobby",
+      "cleared_elevator"
+    ],
+    "floor_change_tiles": 1,
+    "start_reveal_radius": 2
   },
   "time_controls": {
     "pause": true,
