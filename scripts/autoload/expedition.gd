@@ -1419,7 +1419,12 @@ func caches(f: String) -> Array:
 	rng.seed = hash(str(ex().get("world_seed", "0")) + ":" + f)
 	var table: Array = cc.get("loot_table", [])
 	var out := []
-	for i in mini(int(cc.get("per_floor", 0)), spots.size()):
+	# config.world_map.caches.per_floor_override：按楼层覆盖数量，没列出的楼层用 per_floor
+	var per_floor := int(cc.get("per_floor", 0))
+	var ov = cc.get("per_floor_override", {})
+	if ov is Dictionary and ov.has(f):
+		per_floor = int(ov[f])
+	for i in mini(per_floor, spots.size()):
 		var j := rng.randi_range(i, spots.size() - 1)
 		var tmp = spots[i]
 		spots[i] = spots[j]

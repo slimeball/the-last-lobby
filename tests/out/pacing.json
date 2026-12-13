@@ -1,44 +1,47 @@
 {
   "data": "official",
   "f2_lobby_round_trip_before_elevator": {
-    "avg_minutes": 30.68,
-    "max_minutes": 30.68,
-    "min_minutes": 30.68,
-    "over_5_min": 1,
+    "avg_minutes": 4.67,
+    "max_minutes": 5.97,
+    "min_minutes": 3.14,
+    "over_5_min": 2,
     "seconds": [
-      1840.5
+      221,
+      358,
+      188.5,
+      353.5
     ],
     "theory_minutes": 1.1,
     "theory_tiles": 33,
-    "trips": 1
+    "trips": 4
   },
   "final_population": 8,
   "lore": 15,
-  "max_stall_seconds": 202,
-  "member_deaths": 1,
+  "max_stall_seconds": 196.5,
+  "member_deaths": 2,
   "min_minutes": {
     "B1": 9,
     "F1": 8,
     "F2": 11
   },
   "own_minutes": {
-    "B1": 11.11,
+    "B1": 11.8,
     "F1": 10.18,
-    "F2": 17.57
+    "F2": 18.74
   },
   "peak_population": 8,
   "seed": 12345,
   "sim_seconds": 7200,
   "stages": {
     "B1_boss": {
-      "minutes": 53.1,
+      "minutes": 54.97,
       "population": 8,
-      "seconds": 3186
+      "seconds": 3298
     },
     "B1_clear": {
-      "minutes": 53.38,
+      "minutes": 55.25,
       "population": 8,
-      "seconds": 3203
+      "seconds": 3315
     },
     "F1_boss": {
       "minutes": 20.34,
@@ -51,14 +54,14 @@
       "seconds": 1482.5
     },
     "F2_boss": {
-      "minutes": 36.68,
+      "minutes": 43.01,
       "population": 7,
-      "seconds": 2201
+      "seconds": 2580.5
     },
     "F2_clear": {
-      "minutes": 42.28,
+      "minutes": 43.45,
       "population": 7,
-      "seconds": 2536.5
+      "seconds": 2607
     },
     "P1": {
       "minutes": 1.51,
@@ -81,24 +84,66 @@
       "seconds": 1287
     },
     "P5": {
-      "minutes": 37.13,
+      "minutes": 43.45,
       "population": 7,
-      "seconds": 2228
+      "seconds": 2607
     },
     "P6": {
-      "minutes": 53.1,
+      "minutes": 54.97,
       "population": 8,
-      "seconds": 3186
+      "seconds": 3298
     },
     "RADIO": {
-      "minutes": 52.26,
-      "population": 8,
-      "seconds": 3135.5
+      "minutes": 52.01,
+      "population": 7,
+      "seconds": 3120.5
     }
   },
-  "stall_started_at": 2334,
+  "stall_started_at": 2141,
   "starve_wipes_on_way_home": 0,
-  "trips": 13,
+  "trips": 12,
+  "trips_home_per_floor": {
+    "b1": {
+      "avg_minutes": 7.18,
+      "max_minutes": 8.46,
+      "min_minutes": 5.89,
+      "seconds": [
+        353.5,
+        507.5
+      ],
+      "trips_home": 2
+    },
+    "f1": {
+      "avg_minutes": 3.11,
+      "max_minutes": 5.97,
+      "min_minutes": 0.78,
+      "seconds": [
+        210.5,
+        242.5,
+        78,
+        101.5,
+        46.5,
+        221,
+        67.5,
+        358,
+        188.5,
+        353.5
+      ],
+      "trips_home": 10
+    },
+    "f2": {
+      "avg_minutes": 4.67,
+      "max_minutes": 5.97,
+      "min_minutes": 3.14,
+      "seconds": [
+        221,
+        358,
+        188.5,
+        353.5
+      ],
+      "trips_home": 4
+    }
+  },
   "trips_out_of_supply": 0,
   "wipes": 0
 }

@@ -102,7 +102,10 @@
           "meds": 1
         }
       ],
-      "pickup": "auto_overflow_on_ground"
+      "pickup": "auto_overflow_on_ground",
+      "per_floor_override": {
+        "f2": 7
+      }
     },
     "on_starve_wipe": {
       "lose_backpack": true,

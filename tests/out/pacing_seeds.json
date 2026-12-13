@@ -2,44 +2,47 @@
   {
     "data": "official",
     "f2_lobby_round_trip_before_elevator": {
-      "avg_minutes": 30.68,
-      "max_minutes": 30.68,
-      "min_minutes": 30.68,
-      "over_5_min": 1,
+      "avg_minutes": 4.67,
+      "max_minutes": 5.97,
+      "min_minutes": 3.14,
+      "over_5_min": 2,
       "seconds": [
-        1840.5
+        221,
+        358,
+        188.5,
+        353.5
       ],
       "theory_minutes": 1.1,
       "theory_tiles": 33,
-      "trips": 1
+      "trips": 4
     },
     "final_population": 8,
     "lore": 15,
-    "max_stall_seconds": 202,
-    "member_deaths": 1,
+    "max_stall_seconds": 196.5,
+    "member_deaths": 2,
     "min_minutes": {
       "B1": 9,
       "F1": 8,
       "F2": 11
     },
     "own_minutes": {
-      "B1": 11.11,
+      "B1": 11.8,
       "F1": 10.18,
-      "F2": 17.57
+      "F2": 18.74
     },
     "peak_population": 8,
     "seed": 12345,
     "sim_seconds": 7200,
     "stages": {
       "B1_boss": {
-        "minutes": 53.1,
+        "minutes": 54.97,
         "population": 8,
-        "seconds": 3186
+        "seconds": 3298
       },
       "B1_clear": {
-        "minutes": 53.38,
+        "minutes": 55.25,
         "population": 8,
-        "seconds": 3203
+        "seconds": 3315
       },
       "F1_boss": {
         "minutes": 20.34,
@@ -52,14 +55,14 @@
         "seconds": 1482.5
       },
       "F2_boss": {
-        "minutes": 36.68,
+        "minutes": 43.01,
         "population": 7,
-        "seconds": 2201
+        "seconds": 2580.5
       },
       "F2_clear": {
-        "minutes": 42.28,
+        "minutes": 43.45,
         "population": 7,
-        "seconds": 2536.5
+        "seconds": 2607
       },
       "P1": {
         "minutes": 1.51,
@@ -82,40 +85,87 @@
         "seconds": 1287
       },
       "P5": {
-        "minutes": 37.13,
+        "minutes": 43.45,
         "population": 7,
-        "seconds": 2228
+        "seconds": 2607
       },
       "P6": {
-        "minutes": 53.1,
+        "minutes": 54.97,
         "population": 8,
-        "seconds": 3186
+        "seconds": 3298
       },
       "RADIO": {
-        "minutes": 52.26,
-        "population": 8,
-        "seconds": 3135.5
+        "minutes": 52.01,
+        "population": 7,
+        "seconds": 3120.5
       }
     },
-    "stall_started_at": 2334,
+    "stall_started_at": 2141,
     "starve_wipes_on_way_home": 0,
-    "trips": 13,
+    "trips": 12,
+    "trips_home_per_floor": {
+      "b1": {
+        "avg_minutes": 7.18,
+        "max_minutes": 8.46,
+        "min_minutes": 5.89,
+        "seconds": [
+          353.5,
+          507.5
+        ],
+        "trips_home": 2
+      },
+      "f1": {
+        "avg_minutes": 3.11,
+        "max_minutes": 5.97,
+        "min_minutes": 0.78,
+        "seconds": [
+          210.5,
+          242.5,
+          78,
+          101.5,
+          46.5,
+          221,
+          67.5,
+          358,
+          188.5,
+          353.5
+        ],
+        "trips_home": 10
+      },
+      "f2": {
+        "avg_minutes": 4.67,
+        "max_minutes": 5.97,
+        "min_minutes": 3.14,
+        "seconds": [
+          221,
+          358,
+          188.5,
+          353.5
+        ],
+        "trips_home": 4
+      }
+    },
     "trips_out_of_supply": 0,
     "wipes": 0
   },
   {
     "data": "official",
     "f2_lobby_round_trip_before_elevator": {
-      "avg_minutes": 34.36,
-      "max_minutes": 34.36,
-      "min_minutes": 34.36,
+      "avg_minutes": 3.6,
+      "max_minutes": 5.7,
+      "min_minutes": 1.73,
       "over_5_min": 1,
       "seconds": [
-        2061.5
+        141,
+        242,
+        342,
+        103.5,
+        179.5,
+        287
       ],
       "theory_minutes": 1.1,
       "theory_tiles": 33,
-      "trips": 1
+      "trips": 6
     },
     "final_population": 7,
     "lore": 15,
@@ -204,26 +254,80 @@
     "stall_started_at": 2283,
     "starve_wipes_on_way_home": 0,
     "trips": 15,
+    "trips_home_per_floor": {
+      "b1": {
+        "avg_minutes": 2.78,
+        "max_minutes": 4.78,
+        "min_minutes": 0.9,
+        "seconds": [
+          287,
+          120.5,
+          264.5,
+          54,
+          108.5
+        ],
+        "trips_home": 5
+      },
+      "f1": {
+        "avg_minutes": 3.12,
+        "max_minutes": 5.7,
+        "min_minutes": 1.31,
+        "seconds": [
+          182.5,
+          268.5,
+          82.5,
+          78.5,
+          154.5,
+          141,
+          242,
+          342,
+          103.5,
+          179.5,
+          287
+        ],
+        "trips_home": 11
+      },
+      "f2": {
+        "avg_minutes": 3.6,
+        "max_minutes": 5.7,
+        "min_minutes": 1.73,
+        "seconds": [
+          141,
+          242,
+          342,
+          103.5,
+          179.5,
+          287
+        ],
+        "trips_home": 6
+      }
+    },
     "trips_out_of_supply": 0,
     "wipes": 0
   },
   {
     "data": "official",
     "f2_lobby_round_trip_before_elevator": {
-      "avg_minutes": 37.73,
-      "max_minutes": 37.73,
-      "min_minutes": 37.73,
+      "avg_minutes": 3.8,
+      "max_minutes": 6.18,
+      "min_minutes": 2.86,
       "over_5_min": 1,
       "seconds": [
-        2263.5
+        177,
+        371,
+        252.5,
+        211.5,
+        171.5,
+        215,
+        196
       ],
       "theory_minutes": 1.1,
       "theory_tiles": 33,
-      "trips": 1
+      "trips": 7
     },
     "final_population": 8,
     "lore": 15,
-    "max_stall_seconds": 313.5,
+    "max_stall_seconds": 318.5,
     "member_deaths": 2,
     "min_minutes": {
       "B1": 9,
@@ -231,23 +335,23 @@
       "F2": 11
     },
     "own_minutes": {
-      "B1": 12.95,
+      "B1": 13.48,
       "F1": 10.6,
-      "F2": 22.79
+      "F2": 22.88
     },
     "peak_population": 8,
     "seed": 777,
     "sim_seconds": 7200,
     "stages": {
       "B1_boss": {
-        "minutes": 57.3,
-        "population": 8,
-        "seconds": 3438
+        "minutes": 57.92,
+        "population": 7,
+        "seconds": 3475
       },
       "B1_clear": {
-        "minutes": 57.58,
-        "population": 8,
-        "seconds": 3455
+        "minutes": 58.2,
+        "population": 7,
+        "seconds": 3492
       },
       "F1_boss": {
         "minutes": 20.73,
@@ -260,14 +364,14 @@
         "seconds": 1310.5
       },
       "F2_boss": {
-        "minutes": 44.19,
+        "minutes": 44.28,
         "population": 7,
-        "seconds": 2651.5
+        "seconds": 2656.5
       },
       "F2_clear": {
-        "minutes": 44.63,
+        "minutes": 44.72,
         "population": 7,
-        "seconds": 2678
+        "seconds": 2683
       },
       "P1": {
         "minutes": 1.51,
@@ -290,40 +394,91 @@
         "seconds": 1310.5
       },
       "P5": {
-        "minutes": 44.63,
+        "minutes": 44.72,
         "population": 7,
-        "seconds": 2678
+        "seconds": 2683
       },
       "P6": {
-        "minutes": 59.51,
+        "minutes": 61.68,
         "population": 8,
-        "seconds": 3570.5
+        "seconds": 3700.5
       },
       "RADIO": {
-        "minutes": 59.51,
+        "minutes": 61.68,
         "population": 8,
-        "seconds": 3570.5
+        "seconds": 3700.5
       }
     },
     "stall_started_at": 2310.5,
     "starve_wipes_on_way_home": 0,
-    "trips": 16,
+    "trips": 15,
+    "trips_home_per_floor": {
+      "b1": {
+        "avg_minutes": 2.62,
+        "max_minutes": 5.43,
+        "min_minutes": 0.28,
+        "seconds": [
+          196,
+          17,
+          117,
+          326,
+          129.5
+        ],
+        "trips_home": 5
+      },
+      "f1": {
+        "avg_minutes": 3.44,
+        "max_minutes": 6.18,
+        "min_minutes": 1.59,
+        "seconds": [
+          317.5,
+          95.5,
+          106.5,
+          154.5,
+          177,
+          371,
+          252.5,
+          211.5,
+          171.5,
+          215,
+          196
+        ],
+        "trips_home": 11
+      },
+      "f2": {
+        "avg_minutes": 3.8,
+        "max_minutes": 6.18,
+        "min_minutes": 2.86,
+        "seconds": [
+          177,
+          371,
+          252.5,
+          211.5,
+          171.5,
+          215,
+          196
+        ],
+        "trips_home": 7
+      }
+    },
     "trips_out_of_supply": 0,
     "wipes": 0
   },
   {
     "data": "official",
     "f2_lobby_round_trip_before_elevator": {
-      "avg_minutes": 34.08,
-      "max_minutes": 34.08,
-      "min_minutes": 34.08,
-      "over_5_min": 1,
+      "avg_minutes": 7.73,
+      "max_minutes": 10.97,
+      "min_minutes": 2.88,
+      "over_5_min": 2,
       "seconds": [
-        2044.5
+        173,
+        658,
+        560
       ],
       "theory_minutes": 1.1,
       "theory_tiles": 33,
-      "trips": 1
+      "trips": 3
     },
     "final_population": 8,
     "lore": 15,
@@ -337,21 +492,21 @@
     "own_minutes": {
       "B1": 11.88,
       "F1": 10.34,
-      "F2": 13.07
+      "F2": 13.15
     },
     "peak_population": 8,
     "seed": 20261213,
     "sim_seconds": 7200,
     "stages": {
       "B1_boss": {
-        "minutes": 49.24,
+        "minutes": 49.33,
         "population": 8,
-        "seconds": 2954.5
+        "seconds": 2959.5
       },
       "B1_clear": {
-        "minutes": 49.53,
+        "minutes": 49.61,
         "population": 8,
-        "seconds": 2971.5
+        "seconds": 2976.5
       },
       "F1_boss": {
         "minutes": 23.47,
@@ -369,9 +524,9 @@
         "seconds": 1930
       },
       "F2_clear": {
-        "minutes": 37.64,
+        "minutes": 37.73,
         "population": 6,
-        "seconds": 2258.5
+        "seconds": 2263.5
       },
       "P1": {
         "minutes": 1.51,
@@ -399,19 +554,56 @@
         "seconds": 1957
       },
       "P6": {
-        "minutes": 49.24,
+        "minutes": 49.33,
         "population": 8,
-        "seconds": 2954.5
+        "seconds": 2959.5
       },
       "RADIO": {
-        "minutes": 48.32,
+        "minutes": 48.4,
         "population": 7,
-        "seconds": 2899
+        "seconds": 2904
       }
     },
-    "stall_started_at": 2258.5,
+    "stall_started_at": 2263.5,
     "starve_wipes_on_way_home": 0,
     "trips": 8,
+    "trips_home_per_floor": {
+      "b1": {
+        "avg_minutes": 9.33,
+        "max_minutes": 9.33,
+        "min_minutes": 9.33,
+        "seconds": [
+          560
+        ],
+        "trips_home": 1
+      },
+      "f1": {
+        "avg_minutes": 4.88,
+        "max_minutes": 10.97,
+        "min_minutes": 1.38,
+        "seconds": [
+          215,
+          206,
+          83,
+          154.5,
+          173,
+          658,
+          560
+        ],
+        "trips_home": 7
+      },
+      "f2": {
+        "avg_minutes": 7.73,
+        "max_minutes": 10.97,
+        "min_minutes": 2.88,
+        "seconds": [
+          173,
+          658,
+          560
+        ],
+        "trips_home": 3
+      }
+    },
     "trips_out_of_supply": 0,
     "wipes": 0
   }

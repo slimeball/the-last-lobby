@@ -934,8 +934,12 @@ func test_playthrough(seconds: int, patched: bool, write_report: bool, seed: int
 	var rt_start := -1.0
 	var rt_eligible := false
 	var rt_seen_f2 := false
-	var rt_prev_active := false
 	var rt_prev_returned := int(EX.stats().get("trips_returned", 0))
+	# 回家结算多半发生在 CLOCK.step 里，下一步脚本玩家马上又出发，所以按 trips_returned 增加来判断一趟结束
+	var rt_open := false
+	# g-1：每层回家趟数——到过该层、并且回家结算的探索，记录每趟时长（秒）
+	var th_secs := {"f1": [], "f2": [], "b1": []}
+	var th_seen := {}
 	var wipe_box := [0]   # lambda 按值捕获局部变量，计数要放进数组里
 	var cb := func(won): if not won: wipe_box[0] += 1
 	EX.combat_ended.connect(cb)
@@ -949,18 +953,33 @@ func test_playthrough(seconds: int, patched: bool, write_report: bool, seed: int
 			if not was_active and EX.active():
 				trips += 1
 		var now_active: bool = EX.active()
-		if now_active and not rt_prev_active:
+		if now_active and not rt_open:
+			rt_open = true
 			rt_start = t
 			rt_eligible = str(GS.expedition["room"]) == EX.lobby_id() and not bool(EX.room_state("f2_elevator")["cleared"])
 			rt_seen_f2 = false
-		if now_active and str(GS.expedition["floor"]) == "f2":
-			rt_seen_f2 = true
-		var now_returned := int(EX.stats().get("trips_returned", 0))
-		if rt_prev_active and not now_active and rt_eligible and rt_seen_f2 and now_returned > rt_prev_returned:
-			rt_secs.append(t + dt - rt_start)
-		rt_prev_returned = now_returned
-		rt_prev_active = now_active
+			th_seen = {}
+		if now_active:
+			if str(GS.expedition["floor"]) == "f2":
+				rt_seen_f2 = true
+			th_seen[str(GS.expedition["floor"])] = true
 		CLOCK.step(dt)
+		if rt_open and EX.active():
+			if str(GS.expedition["floor"]) == "f2":
+				rt_seen_f2 = true
+			th_seen[str(GS.expedition["floor"])] = true
+		var ret_after := int(EX.stats().get("trips_returned", 0))
+		if rt_open and ret_after > rt_prev_returned:
+			var dur := t + dt - rt_start
+			for tf in th_secs:
+				if th_seen.has(tf):
+					th_secs[tf].append(dur)
+			if rt_eligible and rt_seen_f2:
+				rt_secs.append(dur)
+			rt_open = false
+		elif rt_open and not EX.active():
+			rt_open = false   # 全灭等，没有回家结算
+		rt_prev_returned = ret_after
 		t += dt
 		check_invariants("seed %d t=%.1f" % [seed, t])
 		check_expedition_invariants(EX, "seed %d t=%.1f" % [seed, t])
@@ -1043,7 +1062,7 @@ func test_playthrough(seconds: int, patched: bool, write_report: bool, seed: int
 		"home_water_avg": float(EX.stats().get("home_water_sum", 0)) / maxf(1.0, float(EX.stats().get("trips_returned", 0))),
 		"trips_returned": int(EX.stats().get("trips_returned", 0)),
 		"starved": int(EX.stats().get("trips_starved", 0)), "out_of_supply": int(EX.stats().get("trips_out_of_supply", 0)), "member_deaths": int(EX.stats().get("member_deaths", 0)),
-		"rt_secs": rt_secs, "rt_theory_tiles": rt_theory_tiles(EX),
+		"rt_secs": rt_secs, "rt_theory_tiles": rt_theory_tiles(EX), "trips_home_by_floor": th_secs,
 		"lore": GS.lore_fragments.size(), "pop": GS.population, "gen": int(GS.generator["level"]),
 		"floors_saved": floor_saved.keys(), "weapons": GS.expedition["hero"]["weapons"].duplicate(), "armor": str(GS.expedition["hero"]["armor"]),
 		"team_level": int(GS.expedition["team_level"]), "fortified": GS.expedition["fortified"].duplicate(),
@@ -1135,6 +1154,7 @@ func write_pacing(res: Dictionary) -> void:
 		md += "| %s（%s） | %s | %.1f |\n" % [pair[0], pair[1], "未完成" if v == null else "%.1f" % float(v), pacing_threshold(pair[2], pair[3])]
 	md += "\n结局总时长：%s 分钟；出发 %d 次；全灭 %d 次；最长卡关 %.0f 秒（从第 %.0f 秒起，上限 %.0f）；峰值人口 %d；最终人口 %d；碎片 %d/15\n" % [_fmt_min(reached, "P6"), int(res["trips"]), int(res["wipes"]), float(res["max_stall"]), float(res["stall_at"]), pacing_threshold("boss_stall_max_seconds", DEFAULT_BOSS_STALL_MAX_SECONDS), int(res["peak_pop"]), int(res["pop"]), int(res["lore"])]
 	md += rt_report_md([res])
+	md += th_report_md([res])
 	_write_text(PACING_MD, md)
 	_write_text(PACING_JSON, JSON.stringify(_pacing_json(res), "  "))
 	print("PACING seed %d: %s" % [int(res["seed"]), _pacing_line(res)], " -> ", PACING_MD)
@@ -1149,7 +1169,8 @@ func _pacing_json(res: Dictionary) -> Dictionary:
 		"max_stall_seconds": res["max_stall"], "stall_started_at": res["stall_at"], "trips": res["trips"], "wipes": res["wipes"],
 		"peak_population": res["peak_pop"], "final_population": res["pop"], "lore": res["lore"],
 		"starve_wipes_on_way_home": res.get("starved", 0), "trips_out_of_supply": res.get("out_of_supply", 0), "member_deaths": res.get("member_deaths", 0),
-		"f2_lobby_round_trip_before_elevator": rt_summary(res)}
+		"f2_lobby_round_trip_before_elevator": rt_summary(res),
+		"trips_home_per_floor": th_summary(res)}
 
 
 func _pacing_line(res: Dictionary) -> String:
@@ -1174,6 +1195,7 @@ func write_pacing_seeds(all: Array) -> void:
 		md += "| %d | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %d | %d | %d | %.0f | %d | %d | %d | %d / %.1f | %d / %.1f |\n" % [int(res["seed"]), _fmt_min(r, "P1"), _fmt_min(r, "P2"), _fmt_min(r, "P3"), own_s[0], own_s[1], own_s[2], _fmt_min(r, "F1_boss"), _fmt_min(r, "F2_boss"), _fmt_min(r, "B1_boss"), _fmt_min(r, "P6"), int(res["pop"]), int(res["trips"]), int(res["wipes"]), float(res["max_stall"]), int(res["starved"]), int(res["out_of_supply"]), int(res["member_deaths"]), int(res["home_food_min"]), float(res["home_food_avg"]), int(res["home_water_min"]), float(res["home_water_avg"])]
 		js.append(_pacing_json(res))
 	md += rt_report_md(all)
+	md += th_report_md(all)
 	md += "\n下限：1F %.1f / 2F %.1f / B1 %.1f 分钟；卡关上限 %.0f 秒（config.pacing）。\n" % [pacing_threshold("f1_min_minutes", DEFAULT_F1_MIN_MINUTES), pacing_threshold("f2_min_minutes", 11.0), pacing_threshold("b1_min_minutes", 11.0), pacing_threshold("boss_stall_max_seconds", DEFAULT_BOSS_STALL_MAX_SECONDS)]
 	_write_text(PACING_SEEDS_MD, md)
 	_write_text(PACING_SEEDS_JSON, JSON.stringify(js, "  "))
@@ -1206,8 +1228,45 @@ func rt_summary(res: Dictionary) -> Dictionary:
 	return out
 
 
+func th_summary(res: Dictionary) -> Dictionary:
+	var out := {}
+	var src: Dictionary = res.get("trips_home_by_floor", {})
+	for f in ["f1", "f2", "b1"]:
+		var xs: Array = src.get(f, [])
+		var d := {"trips_home": xs.size(), "seconds": xs}
+		if not xs.is_empty():
+			var mn := 1e9
+			var mx := 0.0
+			var sum := 0.0
+			for x in xs:
+				mn = minf(mn, float(x))
+				mx = maxf(mx, float(x))
+				sum += float(x)
+			d["min_minutes"] = snappedf(mn / 60.0, 0.01)
+			d["avg_minutes"] = snappedf(sum / xs.size() / 60.0, 0.01)
+			d["max_minutes"] = snappedf(mx / 60.0, 0.01)
+		out[f] = d
+	return out
+
+
+func th_report_md(all: Array) -> String:
+	var md := "\n## 每层回家趟数\n\n到过该层、并且回家结算的探索次数；每趟时长 = 从出发到回家结算的游戏内分钟（一趟到过多层时，各层都算这一趟）。\n\n"
+	md += "| 种子 | 1F 趟数 | 1F 最短/平均/最长(分钟) | 2F 趟数 | 2F 最短/平均/最长(分钟) | B1 趟数 | B1 最短/平均/最长(分钟) |\n|---|---|---|---|---|---|---|\n"
+	for res in all:
+		var sm := th_summary(res)
+		var row := "| %d" % int(res["seed"])
+		for f in ["f1", "f2", "b1"]:
+			var d: Dictionary = sm[f]
+			if int(d["trips_home"]) == 0:
+				row += " | 0 | —"
+			else:
+				row += " | %d | %.2f / %.2f / %.2f" % [int(d["trips_home"]), float(d["min_minutes"]), float(d["avg_minutes"]), float(d["max_minutes"])]
+		md += row + " |\n"
+	return md
+
+
 func rt_report_md(all: Array) -> String:
-	var md := "\n## 2 楼 ↔ 大厅往返（2 楼货运电梯清空前）\n\n脚本玩家从大厅出发、到过 2 楼、再回到大厅的每一趟，从出发到回到大厅的游戏内时间（含路上的战斗和搜索）。理论最短 = 大厅 → 2 楼楼梯间 → 回大厅的格数 × 每格秒数。\n\n"
+	var md := "\n## 2 楼 ↔ 大厅往返（2 楼货运电梯清空前）\n\n脚本玩家从大厅出发、到过 2 楼、再回家结算（回到大厅或结算点）的每一趟，从出发到回家的游戏内时间（含路上的战斗和搜索）。理论最短 = 大厅 → 2 楼楼梯间 → 回大厅的格数 × 每格秒数。\n\n"
 	md += "| 种子 | 往返次数 | 最少(分钟) | 平均(分钟) | 最长(分钟) | 理论最短(格 / 分钟) | 超过 5 分钟的趟数 |\n|---|---|---|---|---|---|---|\n"
 	for res in all:
 		var r := rt_summary(res)
@@ -1998,6 +2057,7 @@ func test_world_map() -> void:
 	check(JSON.stringify(EX.caches("f1")) == c1, "大地图：同一种子的散点应完全相同")
 	var cc: Dictionary = wm.get("caches", {})
 	check(EX.caches("f1").size() == int(cc.get("per_floor", 0)), "大地图：每层散点数应为 %s" % cc.get("per_floor", 0))
+	test_cache_counts_per_floor()
 	for c in EX.caches("f1"):
 		check(EX.tile_kind("f1", Vector2i(int(c["x"]), int(c["y"]))) == "corridor", "大地图：散点应在走廊上")
 		check(cc.get("loot_table", []).has(c["loot"]), "大地图：散点物资应来自 loot_table")
@@ -2135,6 +2195,35 @@ func test_world_map() -> void:
 
 
 ## g-4：故意带很少的补给出发，一直往外走直到饿倒，检查断补给全灭
+func test_cache_counts_per_floor() -> void:
+	## config.world_map.caches.per_floor_override：列出的楼层用覆盖值，其余用 per_floor
+	var EX = root.get_node("Expedition")
+	var cc: Dictionary = DB.cfg("world_map", {}).get("caches", {})
+	var base := int(cc.get("per_floor", 0))
+	var ov: Dictionary = cc.get("per_floor_override", {})
+	GS.new_game(4242)
+	for f in ["f1", "f2", "b1"]:
+		var want := int(ov[f]) if ov.has(f) else base
+		var n: int = EX.caches(f).size()
+		check(n == want, "散点数量：%s 应有 %s 个，实际 %s 个" % [f, want, n])
+		var seen := {}
+		for c in EX.caches(f):
+			var v := Vector2i(int(c["x"]), int(c["y"]))
+			check(EX.tile_kind(f, v) == "corridor" and not seen.has(v), "散点数量：%s 的散点应各占一个走廊格" % f)
+			seen[v] = true
+	check(int(ov.get("f2", -1)) == 7 and not ov.has("f1") and not ov.has("b1"), "散点数量：数据里应只有 2 楼覆盖为 7")
+	check(EX.caches("f2").size() == 7, "散点数量：2 楼应为 7 个")
+	check(EX.caches("f1").size() == 6 and EX.caches("b1").size() == 6, "散点数量：1 楼和地下室应为 6 个")
+	# 内存里临时去掉覆盖：2 楼回到默认数量（不改文件）
+	var saved: Dictionary = cc.duplicate(true)
+	cc.erase("per_floor_override")
+	GS.new_game(4242)
+	check(EX.caches("f2").size() == base, "散点数量：没有 per_floor_override 时 2 楼应为默认 %s 个" % base)
+	cc.clear()
+	cc.merge(saved, true)
+	GS.new_game(4242)
+
+
 func test_starve_walk_wipe() -> void:
 	var EX = root.get_node("Expedition")
 	var sw: Dictionary = DB.cfg("world_map", {}).get("on_starve_wipe", {})
