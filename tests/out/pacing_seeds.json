@@ -1,6 +1,18 @@
 [
   {
     "data": "official",
+    "f2_lobby_round_trip_before_elevator": {
+      "avg_minutes": 30.68,
+      "max_minutes": 30.68,
+      "min_minutes": 30.68,
+      "over_5_min": 1,
+      "seconds": [
+        1840.5
+      ],
+      "theory_minutes": 1.1,
+      "theory_tiles": 33,
+      "trips": 1
+    },
     "final_population": 8,
     "lore": 15,
     "max_stall_seconds": 202,
@@ -93,6 +105,18 @@
   },
   {
     "data": "official",
+    "f2_lobby_round_trip_before_elevator": {
+      "avg_minutes": 34.36,
+      "max_minutes": 34.36,
+      "min_minutes": 34.36,
+      "over_5_min": 1,
+      "seconds": [
+        2061.5
+      ],
+      "theory_minutes": 1.1,
+      "theory_tiles": 33,
+      "trips": 1
+    },
     "final_population": 7,
     "lore": 15,
     "max_stall_seconds": 290.5,
@@ -185,6 +209,18 @@
   },
   {
     "data": "official",
+    "f2_lobby_round_trip_before_elevator": {
+      "avg_minutes": 37.73,
+      "max_minutes": 37.73,
+      "min_minutes": 37.73,
+      "over_5_min": 1,
+      "seconds": [
+        2263.5
+      ],
+      "theory_minutes": 1.1,
+      "theory_tiles": 33,
+      "trips": 1
+    },
     "final_population": 8,
     "lore": 15,
     "max_stall_seconds": 313.5,
@@ -277,6 +313,18 @@
   },
   {
     "data": "official",
+    "f2_lobby_round_trip_before_elevator": {
+      "avg_minutes": 34.08,
+      "max_minutes": 34.08,
+      "min_minutes": 34.08,
+      "over_5_min": 1,
+      "seconds": [
+        2044.5
+      ],
+      "theory_minutes": 1.1,
+      "theory_tiles": 33,
+      "trips": 1
+    },
     "final_population": 8,
     "lore": 15,
     "max_stall_seconds": 152,
