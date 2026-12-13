@@ -754,6 +754,7 @@ func _legend(mv) -> Control:
 	var g := GridContainer.new()
 	g.columns = 6   # 每项 = 图标 + 文字，3 项一行
 	var items := [["room_unknown", "未知房间"], ["enemy_marker", "敌人"], ["boss_marker", "首领"], ["loot", "地上物资"],
+		["loot_searched", "已搜索"],
 		["cache_box", "散点：箱子"], ["cache_body", "散点：尸体"], ["cache_cabinet", "散点：柜子"],
 		["exit_lobby", "大厅（结算点）"], ["exit_elevator", "电梯"], ["exit_stairs", "楼梯"], ["safe_room", "安全屋"], ["team_marker", "队伍"]]
 	for it in items:
