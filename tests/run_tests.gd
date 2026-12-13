@@ -747,15 +747,18 @@ func test_timed_and_roster() -> void:
 	EX.set_plan_supply("food", 40)
 	EX.set_plan_supply("water", 40)
 	check(EX.depart("f1"), "计时：应能出发")
-	var ms := float(tc.get("move_seconds", 0))
+	# v0.2：按格子走，每格 world_map.tile_seconds；走进房间的第一格就开战
+	var ms: float = EX.tile_seconds()
 	EX.move("f1_reception")
 	if ms > 0.0:
-		check(EX.is_walking() and str(GS.expedition["room"]) == "f1_lobby", "计时：move_seconds=%s 时移动应先进入行进状态" % ms)
+		check(EX.is_walking() and str(GS.expedition["room"]) == "f1_lobby", "计时：tile_seconds=%s 时移动应先进入行进状态" % ms)
 		check(not EX.can_move("f1_hall_a"), "计时：行进中不能再移动")
 		CLOCK.step(ms / 2.0)
 		check(EX.is_walking() and EX.busy_progress() > 0.3 and EX.busy_progress() < 0.8, "计时：行进进度应在中途，实际 %.2f" % EX.busy_progress())
 		CLOCK.step(ms / 2.0 + 0.01)
-		check(not EX.is_walking() and str(GS.expedition["room"]) == "f1_reception", "计时：行进结束后到达")
+		check(EX.pos() == Vector2i(2, 9) and EX.is_walking(), "计时：走完一格应到大厅边上 (2,9)，实际 %s" % str(EX.pos()))
+		CLOCK.step(ms * 2.0)
+		check(str(GS.expedition["room"]) == "f1_reception" and EX.in_combat(), "计时：走进接待处第一格就开战")
 	_settle(EX)
 	check(EX.in_combat(), "计时：到达有敌人的房间后开战")
 	var n := 0
@@ -838,7 +841,8 @@ func bot_can_take_any(EX) -> bool:
 
 
 func bot_go_unload(EX) -> void:
-	if EX.return_from_safe_room():
+	if str(GS.expedition["room"]) == "" and bot_cache_next != "":
+		EX.move(bot_cache_next)
 		return
 	var escape: Array = bot_escape_path(EX)
 	if escape.is_empty():
@@ -1013,6 +1017,7 @@ func test_playthrough(seconds: int, patched: bool, write_report: bool, seed: int
 	reached.erase("ENDING_SAVED")
 	var res := {"seed": seed, "seconds": seconds, "reached": reached, "reached_pop": reached_pop, "peak_pop": peak_pop,
 		"max_stall": max_stall, "stall_at": stall_at, "trips": trips, "wipes": wipes, "end_t": t,
+		"starved": int(EX.stats().get("trips_starved", 0)), "out_of_supply": int(EX.stats().get("trips_out_of_supply", 0)), "member_deaths": int(EX.stats().get("member_deaths", 0)),
 		"lore": GS.lore_fragments.size(), "pop": GS.population, "gen": int(GS.generator["level"]),
 		"floors_saved": floor_saved.keys(), "weapons": GS.expedition["hero"]["weapons"].duplicate(), "armor": str(GS.expedition["hero"]["armor"]),
 		"team_level": int(GS.expedition["team_level"]), "fortified": GS.expedition["fortified"].duplicate(),
@@ -1097,7 +1102,8 @@ func _pacing_json(res: Dictionary) -> Dictionary:
 	return {"seed": res["seed"], "sim_seconds": res["seconds"], "data": "official", "stages": st, "own_minutes": res["own"],
 		"min_minutes": {"F1": pacing_threshold("f1_min_minutes", DEFAULT_F1_MIN_MINUTES), "F2": pacing_threshold("f2_min_minutes", 11.0), "B1": pacing_threshold("b1_min_minutes", 11.0)},
 		"max_stall_seconds": res["max_stall"], "stall_started_at": res["stall_at"], "trips": res["trips"], "wipes": res["wipes"],
-		"peak_population": res["peak_pop"], "final_population": res["pop"], "lore": res["lore"]}
+		"peak_population": res["peak_pop"], "final_population": res["pop"], "lore": res["lore"],
+		"starve_wipes_on_way_home": res.get("starved", 0), "trips_out_of_supply": res.get("out_of_supply", 0), "member_deaths": res.get("member_deaths", 0)}
 
 
 func _pacing_line(res: Dictionary) -> String:
@@ -1106,12 +1112,12 @@ func _pacing_line(res: Dictionary) -> String:
 	var own_s := []
 	for k in ["F1", "F2", "B1"]:
 		own_s.append("%s %s" % [k, "—" if o[k] == null else "%.1f" % float(o[k])])
-	return "P1 %s P2 %s P3 %s | own %s | bosses %s/%s/%s | ending %s min | pop %d trips %d wipes %d stall %.0fs" % [_fmt_min(r, "P1"), _fmt_min(r, "P2"), _fmt_min(r, "P3"), " ".join(own_s), _fmt_min(r, "F1_boss"), _fmt_min(r, "F2_boss"), _fmt_min(r, "B1_boss"), _fmt_min(r, "P6"), int(res["pop"]), int(res["trips"]), int(res["wipes"]), float(res["max_stall"])]
+	return "P1 %s P2 %s P3 %s | own %s | bosses %s/%s/%s | ending %s min | pop %d trips %d wipes %d stall %.0fs | starved %d out_of_supply %d deaths %d" % [_fmt_min(r, "P1"), _fmt_min(r, "P2"), _fmt_min(r, "P3"), " ".join(own_s), _fmt_min(r, "F1_boss"), _fmt_min(r, "F2_boss"), _fmt_min(r, "B1_boss"), _fmt_min(r, "P6"), int(res["pop"]), int(res["trips"]), int(res["wipes"]), float(res["max_stall"]), int(res.get("starved", 0)), int(res.get("out_of_supply", 0)), int(res.get("member_deaths", 0))]
 
 
 func write_pacing_seeds(all: Array) -> void:
 	var md := "# 多种子节奏表（脚本玩家，策划正式数据）\n\n时间单位：分钟（累计）；“自身”= 该层自己的时长。生成：tests/run_tests.gd\n\n"
-	md += "| 种子 | P1 | P2 | P3 | 1F 自身 | 2F 自身 | B1 自身 | 臃肿者 | 德克主任 | 零号 | 结局 | 人口(结局) | 出发 | 全灭 | 最长卡关(秒) |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n"
+	md += "| 种子 | P1 | P2 | P3 | 1F 自身 | 2F 自身 | B1 自身 | 臃肿者 | 德克主任 | 零号 | 结局 | 人口(结局) | 出发 | 全灭 | 最长卡关(秒) | 回程断补给死亡 | 途中断过补给 | 队员阵亡 |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n"
 	var js := []
 	for res in all:
 		var r: Dictionary = res["reached"]
@@ -1119,7 +1125,7 @@ func write_pacing_seeds(all: Array) -> void:
 		var own_s := []
 		for k in ["F1", "F2", "B1"]:
 			own_s.append("—" if o[k] == null else "%.1f" % float(o[k]))
-		md += "| %d | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %d | %d | %d | %.0f |\n" % [int(res["seed"]), _fmt_min(r, "P1"), _fmt_min(r, "P2"), _fmt_min(r, "P3"), own_s[0], own_s[1], own_s[2], _fmt_min(r, "F1_boss"), _fmt_min(r, "F2_boss"), _fmt_min(r, "B1_boss"), _fmt_min(r, "P6"), int(res["pop"]), int(res["trips"]), int(res["wipes"]), float(res["max_stall"])]
+		md += "| %d | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %d | %d | %d | %.0f | %d | %d | %d |\n" % [int(res["seed"]), _fmt_min(r, "P1"), _fmt_min(r, "P2"), _fmt_min(r, "P3"), own_s[0], own_s[1], own_s[2], _fmt_min(r, "F1_boss"), _fmt_min(r, "F2_boss"), _fmt_min(r, "B1_boss"), _fmt_min(r, "P6"), int(res["pop"]), int(res["trips"]), int(res["wipes"]), float(res["max_stall"]), int(res["starved"]), int(res["out_of_supply"]), int(res["member_deaths"])]
 		js.append(_pacing_json(res))
 	md += "\n下限：1F %.1f / 2F %.1f / B1 %.1f 分钟；卡关上限 %.0f 秒（config.pacing）。\n" % [pacing_threshold("f1_min_minutes", DEFAULT_F1_MIN_MINUTES), pacing_threshold("f2_min_minutes", 11.0), pacing_threshold("b1_min_minutes", 11.0), pacing_threshold("boss_stall_max_seconds", DEFAULT_BOSS_STALL_MAX_SECONDS)]
 	_write_text(PACING_SEEDS_MD, md)
@@ -1301,6 +1307,14 @@ func bot_expedition(EX) -> void:
 			EX.choose_room_event(chs.size() - 1)
 		return
 	EX.take_all()
+	if EX.can_search_cache() and EX.free_slots() > 0:
+		EX.search_cache()
+		return
+	if str(GS.expedition["room"]) == "" and bot_cache_next != "" and (EX.pile().is_empty() or not bot_can_take_any(EX)):
+		var nx := bot_cache_next
+		bot_cache_next = ""
+		EX.move(nx)
+		return
 	if not EX.pile().is_empty() and not bot_can_take_any(EX):
 		bot_go_unload(EX)
 		return
@@ -1313,8 +1327,10 @@ func bot_expedition(EX) -> void:
 	var low_supply := false
 	var escape := bot_escape_path(EX)
 	var home_steps: int = escape.size()
+	# v0.2：回程按格子算（每个房间间隔 pitch 格，每 tiles_per_supply_step 格扣一次），再留一步余量
+	var need: Dictionary = EX.cost_for_tiles((home_steps + 2) * EX.pitch())
 	for k in cost:
-		if EX.bag(k) < float(cost[k]) * (home_steps + 2):
+		if EX.bag(k) < float(need.get(k, 0)) + float(cost[k]):
 			low_supply = true
 	if low_supply or float(hero["hp"]) < EX.hero_max_hp() * 0.4 or bot_bag_tight(EX):
 		bot_go_unload(EX)
@@ -1335,7 +1351,29 @@ func bot_expedition(EX) -> void:
 	if path.is_empty():
 		bot_go_unload(EX)
 	else:
+		var cc := bot_cache_between(EX, cur, str(path[0]))
+		if not cc.is_empty() and EX.free_slots() > 0 and EX.walk_to(str(cc[0]), cc[1]):
+			bot_cache_next = str(path[0])
+			return
 		EX.move(path[0])
+
+
+var bot_cache_next := ""
+
+
+## 两个相邻房间之间的走廊格上有没打开的散点：顺路搜一下
+func bot_cache_between(EX, a: String, b: String) -> Array:
+	var f := str(GS.expedition["floor"])
+	if DB.room_floor(b) != f:
+		return []
+	for c in EX.caches(f):
+		if bool(c["opened"]):
+			continue
+		var v := Vector2i(int(c["x"]), int(c["y"]))
+		var bt: Array = EX.corridor_between(f, v)
+		if bt.has(a) and bt.has(b):
+			return [f, v]
+	return []
 
 
 ## 需要专门去设防的房间：储藏室（发电机 Lv2 门槛）、军械库（霰弹枪 / 队员 Lv3 门槛）
@@ -1402,17 +1440,9 @@ func bot_all_cleared(EX, f: String = "f1") -> bool:
 	return true
 
 
-## 回家最短路线：走回大厅，或走到已清空的安全屋再传送（任何楼层）
+## 回家最短路线（v0.2）：走到最近的结算点（大厅或已清空的楼梯 / 电梯），没有传送
 func bot_escape_path(EX) -> Array:
-	var cur := str(GS.expedition["room"])
-	var best: Array = EX.path_home()
-	for r in bot_floor_rooms():
-		var id := str(r["id"])
-		if bool(r.get("safe_room", false)) and EX.room_state(id)["cleared"]:
-			var p: Array = [] if id == cur else EX.find_path(cur, id, true)
-			if (id == cur or not p.is_empty()) and p.size() < best.size():
-				best = p
-	return best
+	return EX.path_home()
 
 
 ## 装备到位了
@@ -1783,8 +1813,8 @@ func test_stage3_rules() -> void:
 	check(is_equal_approx(f2_before - GS.res("food"), lobby_cost), "出发点：补给花费应与从大厅出发相同（%s vs %s）" % [f2_before - GS.res("food"), lobby_cost])
 	roundtrip_check("从 2 楼出发后")
 	check(str(GS.expedition["plan"]["start"]) == "f2_stairs" and str(GS.expedition["floor"]) == "f2", "出发点：存档往返后 plan.start / floor 应保留")
-	# 从 2 楼走回大厅要经过 f1
-	check(EX.path_home().size() >= 2, "出发点：从 2 楼回家的路径应跨楼层")
+	# v0.2：从 2 楼楼梯间出发，楼梯间本身就是结算点
+	check(EX.at_bank_point() and EX.return_cost()["tiles"] == 0, "出发点：站在出发的楼梯间时回程为 0 格")
 	EX.go_home("测试")
 	GS.expedition["plan"]["start"] = "b1_elevator"
 	check(EX.plan_start() == EX.lobby_id(), "出发点：选择失效（没清空）时退回大厅")

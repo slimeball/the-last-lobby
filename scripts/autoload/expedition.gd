@@ -18,6 +18,7 @@ func _ready() -> void:
 		for r in DataDB.map(f).get("rooms", []):
 			g[Vector2i(int(r["pos"][0]), int(r["pos"][1]))] = str(r["id"])
 		_grid[f] = g
+	_build_tiles()
 
 
 func ex() -> Dictionary:
@@ -49,6 +50,8 @@ func room_pos(id: String) -> Vector2i:
 
 
 func room_state(id: String) -> Dictionary:
+	if id == "":
+		return {"visited": false, "cleared": false, "looted": false, "event_done": false, "pile": {}}
 	var f := DataDB.room_floor(id)
 	var maps: Dictionary = ex()["maps"]
 	if not maps.has(f):
@@ -338,6 +341,13 @@ func depart(floor_id: String = "f1") -> bool:
 	var st := room_state(entry)
 	st["visited"] = true
 	st["cleared"] = true
+	ex()["pos"] = [room_center(entry).x, room_center(entry).y]
+	ex()["tiles"] = 0
+	ex()["walk"] = {}
+	ex()["resume"] = {}
+	ex()["trip_starved"] = false
+	reveal(str(ex()["floor"]), pos())
+	_stat("trips")
 	if entry == lobby_id():
 		GameState.add_log("你撕开封条，带着 %d 名队员走出大厅（目标：%s）。" % [team.size(), str(DataDB.map(plan_floor()).get("name", plan_floor()))])
 	else:
@@ -420,6 +430,7 @@ func go_home(reason: String = "") -> void:
 		if amt - got > 0.05:
 			lost.append("%s %s" % [DataDB.display_name(k), GameState._fmt(amt - got)])
 	ex()["backpack"] = {}
+	_end_trip("returned")
 	ex()["team"] = []
 	ex()["active"] = false
 	ex()["floor"] = ""
@@ -452,6 +463,7 @@ func wipe() -> void:
 	for m in ex()["team"].duplicate():
 		if float(m.get("hp", 0)) <= 0.0:
 			_member_dies(m, false)
+	_end_trip("wiped")
 	ex()["team"] = []
 	ex()["active"] = false
 	ex()["floor"] = ""
@@ -469,6 +481,7 @@ func _member_dies(m: Dictionary, log_it: bool = true) -> void:
 			r.remove_at(i)
 			break
 	GameState.population = maxi(0, GameState.population - 1)
+	_stat("member_deaths")
 	if log_it:
 		GameState.add_log("%s 倒下了，再也没有起来。" % str(m.get("name", "队员")))
 
@@ -503,7 +516,7 @@ func search_seconds() -> float:
 
 
 func is_walking() -> bool:
-	return active() and not ex().get("walk", {}).is_empty()
+	return active() and not walk_path().is_empty()
 
 
 func is_searching() -> bool:
@@ -523,22 +536,20 @@ func busy_progress() -> float:
 
 
 func can_move(to: String) -> bool:
-	return active() and not in_combat() and not busy() and str(ex().get("pending_event", "")) == "" \
-		and neighbors(str(ex()["room"])).has(to) and is_open(to)
+	if not can_walk() or not is_open(to):
+		return false
+	var cur := str(ex()["room"])
+	if cur == "":   # 站在走廊上：只能去走廊两头的房间
+		return corridor_between(str(ex()["floor"]), pos()).has(to)
+	return neighbors(cur).has(to)
 
 
+## 房间级移动（脚本玩家 / 旧接口）：沿格子走到相邻房间的中心格，到了自动搜索
 func move(to: String) -> bool:
 	if not can_move(to):
 		return false
-	var r := room(to)
-	_pay_step()
-	if not active():
-		return true   # 断补给掉血导致全灭
-	if move_seconds() > 0.0:
-		ex()["walk"] = {"to": to, "t": 0.0, "dur": move_seconds()}
-		return true
-	_arrive(to)
-	return true
+	var p := tile_path(str(ex()["floor"]), pos(), {_key(DataDB.room_floor(to), room_center(to)): true}, false)
+	return _start_walk(p, "search", false)
 
 
 func _arrive(to: String) -> void:
@@ -553,35 +564,36 @@ func _arrive(to: String) -> void:
 func _pay_step() -> void:
 	var cost := move_cost()
 	if not bag_spend(cost):
+		ex()["trip_starved"] = true
 		for k in cost:
 			bag_add(k, -minf(bag(k), float(cost[k])))
-		var dmg := float(team_cfg().get("no_supply_damage_per_move", 2))
+		var dmg := float(wm_cfg().get("no_supply_damage_per_supply_step", team_cfg().get("no_supply_damage_per_move", 2)))
 		GameState.add_log("补给耗尽，大家又饿又渴（全员 -%s HP）。" % GameState._fmt(dmg))
+		_starving = true
 		damage_all(dmg)
+		_starving = false
 
 
-func _enter(id: String) -> void:
+## 走进房间的任意一格：没打过的敌人立刻开战（走路暂停，打完接着走）。返回 true 表示行进被打断。
+func _enter(id: String) -> bool:
 	var r := room(id)
 	var st := room_state(id)
 	var first := not bool(st["visited"])
 	st["visited"] = true
 	room_entered.emit(id)
-	if bool(r.get("base", false)):
-		go_home()
-		return
 	if first:
 		GameState.add_log("你们进入了%s。" % str(r.get("name", id)))
-	if not bool(st["cleared"]) and not r.get("enemies", []).is_empty():
+	if not bool(st["cleared"]) and not bool(st.get("defeated", false)) and not r.get("enemies", []).is_empty():
+		ex()["resume"] = ex().get("walk", {}).duplicate(true)
+		ex()["walk"] = {}
 		start_combat(r["enemies"], false)
-		return
+		return true
 	if not bool(st["cleared"]) and r.has("exit_to") and r.get("loot", {}).is_empty() and not r.has("event"):
 		st["cleared"] = true   # 楼梯 / 电梯：只是通道，不搜索
 		st["looted"] = true
-		return
-	if not bool(st["cleared"]):
-		_begin_clear(id)
-	elif bool(r.get("safe_room", false)):
+	elif bool(st["cleared"]) and bool(r.get("safe_room", false)):
 		heal_all()
+	return false
 
 
 ## 房间搜索时长 = team.room_search_seconds + team.search_seconds_per_loot_slot × 房间 loot 占用的格数（按 stack_per_slot）。
@@ -652,7 +664,12 @@ func pick_lore(n: int) -> void:
 
 
 func pile() -> Dictionary:
-	return room_state(str(ex()["room"]))["pile"] if active() else {}
+	if not active():
+		return {}
+	var c := current_cache()
+	if not c.is_empty():
+		return c["pile"]
+	return room_state(str(ex()["room"]))["pile"] if str(ex()["room"]) != "" else {}
 
 
 ## 从地上拿到背包，受背包格数限制。amount < 0 表示能拿多少拿多少。返回实际拿了多少。
@@ -684,7 +701,7 @@ func drop(res_id: String, amount: float = 1.0) -> void:
 	if not active() or in_combat():
 		return
 	var n := minf(amount, bag(res_id))
-	if n <= 0:
+	if n <= 0 or (current_cache().is_empty() and str(ex()["room"]) == ""):
 		return
 	bag_add(res_id, -n)
 	var p := pile()
@@ -741,18 +758,27 @@ func in_safe_room() -> bool:
 
 
 func return_from_safe_room() -> bool:
-	if not in_safe_room():
+	if not in_safe_room() or not bool(wm_cfg().get("safe_room_teleport", true)):
 		return false
 	go_home("你们从安全屋的通道直接回到了大厅。")
 	return true
 
 
-## 原路返回：沿已探索的房间走最短路回入口，每步照常消耗补给。
+## 房间级回程（脚本玩家规划用）：走到最近的结算房间（大厅或可作出发点的已清空楼梯 / 电梯）
 func path_home() -> Array:
 	var start := str(ex().get("room", ""))
-	var goal := str(DataDB.map("f1").get("entry", ""))   # 大厅；跨楼层沿楼梯 / 电梯走回去
-	var p := find_path(start, goal, true)
-	return p if not p.is_empty() else find_path(start, goal, false)   # 从深层出发时没走过的楼层也能回
+	var best := []
+	var found := false
+	for id in start_options():
+		if str(id) == start:
+			return []
+		var p := find_path(start, str(id), true)
+		if p.is_empty():
+			p = find_path(start, str(id), false)
+		if not p.is_empty() and (not found or p.size() < best.size()):
+			best = p
+			found = true
+	return best
 
 
 func find_path(start: String, goal: String, visited_only: bool) -> Array:
@@ -781,24 +807,16 @@ func find_path(start: String, goal: String, visited_only: bool) -> Array:
 	return path
 
 
+## “返回”：沿最短路走回结算点（没有一键回城），到了自动结算
 func retreat() -> bool:
-	if not active() or in_combat() or str(ex().get("pending_event", "")) != "":
+	if not can_walk():
 		return false
-	if bool(room(str(ex()["room"])).get("base", false)):
-		go_home()
-		return true
-	var path := path_home()
-	if move_seconds() > 0.0:
-		if busy():
-			return false
-		if not path.is_empty():
-			move(path[0])   # 有行进时间时一次只走一步，由玩家 / 脚本继续
-		return true
-	for step in path:
-		if not active():
-			break
-		move(step)
-	return true
+	if at_bank_point():
+		if bool(room(str(ex()["room"])).get("base", false)):
+			go_home()
+			return true
+		return bank()
+	return _start_walk(return_route(), "", true)
 
 
 # ================= 房间事件 =================
@@ -1055,6 +1073,9 @@ func _damage_hero(d: float, non_lethal: bool = false) -> void:
 	if non_lethal:
 		hero["hp"] = maxf(1.0, float(hero["hp"]))
 	elif float(hero["hp"]) <= 0.0:
+		if _starving and not in_combat():
+			starve_wipe()
+			return
 		var at_base := bool(combat().get("at_base", false))
 		combat()["active"] = false
 		combat_ended.emit(false)
@@ -1075,17 +1096,15 @@ func _advance_timed(dt: float) -> void:
 		var w: Dictionary = ex()["walk"]
 		w["t"] = float(w["t"]) + dt
 		if float(w["t"]) >= float(w["dur"]):
-			var to := str(w["to"])
-			ex()["walk"] = {}
-			_arrive(to)
+			w["t"] = float(w["t"]) - float(w["dur"])
+			var step: Array = (w["path"] as Array).pop_front()
+			_arrive_tile(step)
 		return
 	if is_searching():
 		var sr: Dictionary = ex()["search"]
 		sr["t"] = float(sr["t"]) + dt
 		if float(sr["t"]) >= float(sr["dur"]):
-			var rid := str(sr["room"])
-			ex()["search"] = {}
-			_on_cleared(rid)
+			_finish_search()
 
 
 func advance(dt: float) -> void:
@@ -1174,5 +1193,532 @@ func _check_win() -> bool:
 		AssetDB.play_music("lobby")
 	elif active():
 		AssetDB.play_music("explore")
-		_begin_clear(str(ex()["room"]))
+		var rid := str(ex()["room"])
+		var st := room_state(rid)
+		st["defeated"] = true
+		if bool(room(rid).get("boss", false)):
+			for e in room(rid).get("enemies", []):
+				GameState.set_boss_dead(str(e))
+		var rs: Dictionary = ex().get("resume", {})
+		ex()["resume"] = {}
+		if not rs.get("path", []).is_empty():
+			ex()["walk"] = rs
+		elif str(rs.get("then", "")) == "search" or pos() == room_center(rid):
+			search_room()
 	return true
+
+
+# ================= 大地图（design §6.2 / config.world_map） =================
+# 每个房间放大成 room_block×room_block 的一块，相邻房间之间是 corridor_width 宽的走廊；房间中心格 = 原来的房间节点。
+# 位置 ex.pos=[x,y]（ex.floor 为楼层）；迷雾 ex.fog[floor] = "0/1" 字符串（W×H）；散点 ex.caches[floor]；
+# 行进 ex.walk = {path:[[floor,x,y]...], t, dur, then, home}；走过格数 ex.tiles（每 tiles_per_supply_step 格扣一次补给）。
+
+var _tiles: Dictionary = {}      # floor -> {Vector2i: {"kind": "room"/"corridor", "room": id}}
+var _starving := false
+
+
+func wm_cfg() -> Dictionary:
+	var w = DataDB.cfg("world_map", {})
+	return w if w is Dictionary else {}
+
+
+func map_size() -> Vector2i:
+	var s = wm_cfg().get("size", [15, 11])
+	return Vector2i(int(s[0]), int(s[1]))
+
+
+func room_block() -> int:
+	return maxi(1, int(wm_cfg().get("room_block", 3)))
+
+
+func pitch() -> int:
+	return room_block() + maxi(1, int(wm_cfg().get("corridor_width", 1)))
+
+
+func tile_seconds() -> float:
+	return maxf(0.0, float(wm_cfg().get("tile_seconds", 3)))
+
+
+func tiles_per_step() -> int:
+	return maxi(1, int(wm_cfg().get("tiles_per_supply_step", 3)))
+
+
+func _build_tiles() -> void:
+	var b := room_block()
+	var cw := pitch() - b
+	for f in DataDB.MAP_IDS:
+		var t := {}
+		for r in DataDB.map(f).get("rooms", []):
+			var p := Vector2i(int(r["pos"][0]), int(r["pos"][1]))
+			for dy in b:
+				for dx in b:
+					t[Vector2i(p.x * pitch() + dx, p.y * pitch() + dy)] = {"kind": "room", "room": str(r["id"])}
+		var g: Dictionary = _grid.get(f, {})
+		for p in g:
+			for d in [Vector2i(1, 0), Vector2i(0, 1)]:
+				if not g.has(p + d):
+					continue
+				for i in cw:
+					var v: Vector2i
+					if d.x == 1:
+						v = Vector2i(p.x * pitch() + b + i, p.y * pitch() + b / 2)
+					else:
+						v = Vector2i(p.x * pitch() + b / 2, p.y * pitch() + b + i)
+					t[v] = {"kind": "corridor", "room": "", "between": [g[p], g[p + d]]}
+		_tiles[f] = t
+
+
+func room_center(id: String) -> Vector2i:
+	var p := room_pos(id)
+	return Vector2i(p.x * pitch() + room_block() / 2, p.y * pitch() + room_block() / 2)
+
+
+func tile_kind(f: String, v: Vector2i) -> String:
+	return str(_tiles.get(f, {}).get(v, {}).get("kind", ""))
+
+
+func tile_room(f: String, v: Vector2i) -> String:
+	return str(_tiles.get(f, {}).get(v, {}).get("room", ""))
+
+
+func corridor_between(f: String, v: Vector2i) -> Array:
+	return _tiles.get(f, {}).get(v, {}).get("between", [])
+
+
+func passable(f: String, v: Vector2i) -> bool:
+	var k := tile_kind(f, v)
+	if k == "corridor":
+		return true
+	return k == "room" and is_open(tile_room(f, v))
+
+
+## 布局签名（测试用：同样的数据必须生成同样的地图）
+func layout_signature(f: String) -> String:
+	var s := map_size()
+	var out := ""
+	for y in s.y:
+		for x in s.x:
+			var k := tile_kind(f, Vector2i(x, y))
+			out += "#" if k == "" else ("." if k == "corridor" else "r")
+		out += "\n"
+	return out
+
+
+func pos() -> Vector2i:
+	var p = ex().get("pos", [])
+	return Vector2i(int(p[0]), int(p[1])) if p is Array and p.size() == 2 else Vector2i(-1, -1)
+
+
+func _key(f: String, v: Vector2i) -> String:
+	return "%s:%d:%d" % [f, v.x, v.y]
+
+
+## 可走的相邻格；楼梯 / 电梯房间中心格和另一层的对应房间中心格相连（另一层开放、两边都开锁时）
+func tile_neighbors(f: String, v: Vector2i) -> Array:
+	var out := []
+	for d in DIRS:
+		if passable(f, v + d):
+			out.append([f, v + d])
+	var rid := tile_room(f, v)
+	if rid != "" and v == room_center(rid) and room(rid).has("exit_to"):
+		var other := str(room(rid)["exit_to"])
+		var of := DataDB.room_floor(other)
+		if STAGE_FLOORS.has(of) and is_open(other) and is_open(rid):
+			out.append([of, room_center(other)])
+	return out
+
+
+## 广度优先寻路。goals: key -> true。revealed_only：只走已点亮的格子（目标格除外）。返回 [[floor, x, y], ...]（不含起点）
+func tile_path(f: String, v: Vector2i, goals: Dictionary, revealed_only: bool) -> Array:
+	var start := _key(f, v)
+	if goals.has(start):
+		return []
+	var prev := {start: null}
+	var q := [[f, v]]
+	var found := ""
+	while not q.is_empty():
+		var c: Array = q.pop_front()
+		for n in tile_neighbors(str(c[0]), c[1]):
+			var k := _key(str(n[0]), n[1])
+			if prev.has(k):
+				continue
+			if revealed_only and not goals.has(k) and not is_revealed(str(n[0]), n[1]):
+				continue
+			prev[k] = [_key(str(c[0]), c[1]), n]
+			if goals.has(k):
+				found = k
+				q.clear()
+				break
+			q.append(n)
+	if found == "":
+		return []
+	var path := []
+	var cur := found
+	while cur != start:
+		var e: Array = prev[cur]
+		path.push_front([str(e[1][0]), int(e[1][1].x), int(e[1][1].y)])
+		cur = str(e[0])
+	return path
+
+
+# ---- 迷雾 ----
+func _fog_str(f: String) -> String:
+	if not (ex().get("fog") is Dictionary):
+		ex()["fog"] = {}
+	var s := map_size()
+	var fs := str(ex()["fog"].get(f, ""))
+	if fs.length() != s.x * s.y:
+		fs = "0".repeat(s.x * s.y)
+		ex()["fog"][f] = fs
+	return fs
+
+
+func is_revealed(f: String, v: Vector2i) -> bool:
+	var s := map_size()
+	if v.x < 0 or v.y < 0 or v.x >= s.x or v.y >= s.y:
+		return false
+	return _fog_str(f)[v.y * s.x + v.x] == "1"
+
+
+## 点亮 v 周围 reveal_radius（切比雪夫距离）的格子，返回新点亮的格数
+func reveal(f: String, v: Vector2i) -> int:
+	var s := map_size()
+	var r := int(wm_cfg().get("reveal_radius", 2))
+	var fs := _fog_str(f)
+	var n := 0
+	for dy in range(-r, r + 1):
+		for dx in range(-r, r + 1):
+			var x := v.x + dx
+			var y := v.y + dy
+			if x < 0 or y < 0 or x >= s.x or y >= s.y:
+				continue
+			var i := y * s.x + x
+			if fs[i] != "1":
+				fs[i] = "1"
+				n += 1
+	ex()["fog"][f] = fs
+	return n
+
+
+func revealed_count(f: String) -> int:
+	return _fog_str(f).count("1")
+
+
+# ---- 走廊散点（config.world_map.caches，种子固定，存档保存） ----
+const CACHE_KINDS := ["box", "body", "cabinet"]
+
+
+func caches(f: String) -> Array:
+	if not (ex().get("caches") is Dictionary):
+		ex()["caches"] = {}
+	if ex()["caches"].has(f):
+		return ex()["caches"][f]
+	var cc: Dictionary = wm_cfg().get("caches", {})
+	var spots := []
+	for v in _tiles.get(f, {}):
+		if tile_kind(f, v) == "corridor":
+			spots.append(v)
+	spots.sort_custom(func(a, b): return a.y < b.y or (a.y == b.y and a.x < b.x))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(str(ex().get("world_seed", "0")) + ":" + f)
+	var table: Array = cc.get("loot_table", [])
+	var out := []
+	for i in mini(int(cc.get("per_floor", 0)), spots.size()):
+		var j := rng.randi_range(i, spots.size() - 1)
+		var tmp = spots[i]
+		spots[i] = spots[j]
+		spots[j] = tmp
+		var v: Vector2i = spots[i]
+		var loot: Dictionary = {}
+		if not table.is_empty():
+			loot = (table[rng.randi_range(0, table.size() - 1)] as Dictionary).duplicate()
+		out.append({"x": v.x, "y": v.y, "kind": CACHE_KINDS[rng.randi_range(0, CACHE_KINDS.size() - 1)], "loot": loot, "opened": false, "pile": {}})
+	ex()["caches"][f] = out
+	return out
+
+
+func cache_at(f: String, v: Vector2i) -> int:
+	var cs := caches(f)
+	for i in cs.size():
+		if int(cs[i]["x"]) == v.x and int(cs[i]["y"]) == v.y:
+			return i
+	return -1
+
+
+func current_cache() -> Dictionary:
+	if not active():
+		return {}
+	var i := cache_at(str(ex()["floor"]), pos())
+	return caches(str(ex()["floor"]))[i] if i >= 0 else {}
+
+
+func can_search_cache() -> bool:
+	var c := current_cache()
+	return not c.is_empty() and not bool(c["opened"]) and not busy() and not in_combat() and str(ex().get("pending_event", "")) == ""
+
+
+func search_cache() -> bool:
+	if not can_search_cache():
+		return false
+	ex()["search"] = {"cache": cache_at(str(ex()["floor"]), pos()), "floor": str(ex()["floor"]), "t": 0.0,
+		"dur": float(wm_cfg().get("caches", {}).get("search_seconds", 0))}
+	if float(ex()["search"]["dur"]) <= 0.0:
+		_finish_search()
+	return true
+
+
+# ---- 移动 ----
+func _start_walk(path: Array, then_do: String, home: bool) -> bool:
+	if path.is_empty():
+		return false
+	ex()["walk"] = {"path": path, "t": 0.0, "dur": tile_seconds(), "then": then_do, "home": home}
+	ex()["resume"] = {}
+	return true
+
+
+func walk_path() -> Array:
+	return ex().get("walk", {}).get("path", [])
+
+
+func can_walk() -> bool:
+	return active() and not in_combat() and not busy() and str(ex().get("pending_event", "")) == ""
+
+
+## 点击地图：沿已点亮的格子寻路过去
+func path_to_tile(f: String, v: Vector2i) -> Array:
+	if not active() or not passable(f, v) or not is_revealed(f, v):
+		return []
+	return tile_path(str(ex()["floor"]), pos(), {_key(f, v): true}, true)
+
+
+func walk_to(f: String, v: Vector2i) -> bool:
+	if not can_walk():
+		return false
+	return _start_walk(path_to_tile(f, v), "", false)
+
+
+## 方向键 / WASD：走一格
+func step_dir(d: Vector2i) -> bool:
+	if not can_walk():
+		return false
+	var f := str(ex()["floor"])
+	if not passable(f, pos() + d):
+		return false
+	return _start_walk([[f, pos().x + d.x, pos().y + d.y]], "", false)
+
+
+## 取消：走完当前这一格就停下
+func cancel_walk() -> void:
+	var p := walk_path()
+	if p.size() > 1:
+		ex()["walk"]["path"] = [p[0]]
+	ex()["walk"]["then"] = ""
+	ex()["walk"]["home"] = false
+
+
+## 某条路走完要扣的补给（按累计格数，每 tiles_per_supply_step 格一次）
+func cost_for_tiles(n: int) -> Dictionary:
+	var steps := int((int(ex().get("tiles", 0)) % tiles_per_step() + n) / tiles_per_step())
+	var mc := move_cost()
+	var out := {}
+	for k in mc:
+		out[k] = float(mc[k]) * steps
+	return out
+
+
+## 回程：走到最近的结算点（大厅，或可作为出发点的已清空楼梯 / 电梯中心格）的最短路径
+func bank_goals() -> Dictionary:
+	var g := {}
+	for id in start_options():
+		var f := DataDB.room_floor(str(id))
+		if bool(room(str(id)).get("base", false)):
+			for v in _tiles.get(f, {}):
+				if tile_room(f, v) == str(id):
+					g[_key(f, v)] = true
+		else:
+			g[_key(f, room_center(str(id)))] = true
+	return g
+
+
+func return_route() -> Array:
+	if not active():
+		return []
+	var p := tile_path(str(ex()["floor"]), pos(), bank_goals(), true)
+	if p.is_empty() and not at_bank_point():
+		p = tile_path(str(ex()["floor"]), pos(), bank_goals(), false)
+	return p
+
+
+func at_bank_point() -> bool:
+	return active() and bank_goals().has(_key(str(ex()["floor"]), pos()))
+
+
+## 回程预计消耗：{"tiles": n, "cost": {...}, "ok": 背包够不够}
+func return_cost() -> Dictionary:
+	var n := return_route().size()
+	var c := cost_for_tiles(n)
+	return {"tiles": n, "cost": c, "ok": bag_can_afford(c)}
+
+
+func can_bank() -> bool:
+	return can_walk() and at_bank_point()
+
+
+## 在楼梯 / 电梯结算点结算（大厅在走进去时自动结算）
+func bank() -> bool:
+	if not can_bank():
+		return false
+	go_home("你们从%s沿着清理好的路线回到大厅，把背包里的东西放进仓库。" % str(room(str(ex()["room"])).get("name", "")))
+	return true
+
+
+func _arrive_tile(step: Array) -> void:
+	var f := str(step[0])
+	var v := Vector2i(int(step[1]), int(step[2]))
+	var prev_room := str(ex().get("room", ""))
+	var prev_floor := str(ex().get("floor", ""))
+	ex()["pos"] = [v.x, v.y]
+	ex()["floor"] = f
+	if prev_floor != "" and prev_floor != f:
+		GameState.add_log("你们来到了%s。" % str(DataDB.map(f).get("name", f)))
+	AssetDB.play_sfx("footstep")
+	if reveal(f, v) > 0:
+		AssetDB.play_sfx("fog_reveal")
+	ex()["tiles"] = int(ex().get("tiles", 0)) + 1
+	if int(ex()["tiles"]) % tiles_per_step() == 0:
+		_pay_step()
+		if not active():
+			return
+	var rid := tile_room(f, v)
+	ex()["room"] = rid
+	if rid != "" and rid != prev_room:
+		if bool(room(rid).get("base", false)):
+			go_home()
+			return
+		if _enter(rid):
+			return
+	if walk_path().is_empty():
+		var w: Dictionary = ex().get("walk", {})
+		ex()["walk"] = {}
+		if str(w.get("then", "")) == "search":
+			search_room()
+		elif bool(w.get("home", false)) and at_bank_point():
+			bank()
+
+
+## 搜索当前房间：要先打完敌人；不在中心格时先走到中心格再搜
+func room_needs_search(id: String) -> bool:
+	if id == "" or bool(room(id).get("base", false)):
+		return false
+	var st := room_state(id)
+	return not bool(st["cleared"]) and (bool(st.get("defeated", false)) or room(id).get("enemies", []).is_empty())
+
+
+func search_room() -> bool:
+	var id := str(ex().get("room", ""))
+	if not can_walk() or not room_needs_search(id):
+		return false
+	if pos() != room_center(id):
+		return _start_walk(tile_path(str(ex()["floor"]), pos(), {_key(str(ex()["floor"]), room_center(id)): true}, false), "search", false)
+	_begin_clear(id)
+	return true
+
+
+func _finish_search() -> void:
+	var sr: Dictionary = ex()["search"]
+	ex()["search"] = {}
+	if sr.has("cache"):
+		var c: Dictionary = caches(str(sr["floor"]))[int(sr["cache"])]
+		c["opened"] = true
+		c["pile"] = (c["loot"] as Dictionary).duplicate()
+		AssetDB.play_sfx("cache_open")
+		GameState.add_log("翻了翻，找到：%s。" % (GameState.format_cost(c["pile"]) if not c["pile"].is_empty() else "什么也没有"))
+	else:
+		_on_cleared(str(sr["room"]))
+
+
+func stats() -> Dictionary:
+	if not (ex().get("stats") is Dictionary):
+		ex()["stats"] = {}
+	return ex()["stats"]
+
+
+func _stat(k: String, n: int = 1) -> void:
+	stats()[k] = int(stats().get(k, 0)) + n
+
+
+func _end_trip(kind: String) -> void:
+	_stat("trips_" + kind)
+	if bool(ex().get("trip_starved", false)):
+		_stat("trips_out_of_supply")
+	ex()["trip_starved"] = false
+	ex()["walk"] = {}
+	ex()["resume"] = {}
+	ex()["search"] = {}
+	ex()["pos"] = []
+
+
+## 死在外面（补给耗尽，config.world_map.on_starve_wipe）：带出去的队员全部永久死亡、背包清空、主角 hero_hp 回到大厅
+func starve_wipe() -> void:
+	var w: Dictionary = wm_cfg().get("on_starve_wipe", {})
+	for m in ex()["team"].duplicate():
+		if bool(w.get("all_members_die", true)):
+			m["hp"] = 0.0
+			_member_dies(m, false)
+	if not bool(w.get("all_members_die", true)):
+		_restore_team_jobs()
+	if bool(w.get("lose_backpack", true)):
+		ex()["backpack"] = {}
+	ex()["hero"]["hp"] = float(w.get("hero_hp", 1))
+	ex()["combat"] = {}
+	_end_trip("starved")
+	ex()["team"] = []
+	ex()["active"] = false
+	ex()["floor"] = ""
+	ex()["room"] = ""
+	ex()["pending_event"] = ""
+	GameState.add_log("补给耗尽，你倒在了回来的路上。醒来时已经在大厅，跟你出去的人一个也没有回来。")
+	AssetDB.play_music("lobby")
+
+
+## 旧存档 / 缺字段补齐：旧的按房间进度映射到格子地图（走过的房间点亮、清空状态不变）
+func migrate_world() -> void:
+	var e := ex()
+	if not e.has("world_seed"):
+		e["world_seed"] = str(hash(JSON.stringify(e.get("maps", {}))))
+	e["world_seed"] = str(e["world_seed"])
+	var fresh_fog: bool = not (e.get("fog") is Dictionary)
+	for k in ["fog", "caches", "stats", "walk", "search", "resume"]:
+		if not (e.get(k) is Dictionary):
+			e[k] = {}
+	e["tiles"] = int(e.get("tiles", 0))
+	if fresh_fog:
+		for f in DataDB.MAP_IDS:
+			for id in e.get("maps", {}).get(f, {}):
+				if bool(e["maps"][f][id].get("visited", false)) and DataDB.room_floor(str(id)) == f:
+					reveal(f, room_center(str(id)))
+		reveal("f1", room_center(lobby_id()))
+	for f in e["caches"]:
+		for c in e["caches"][f]:
+			c["x"] = int(c["x"])
+			c["y"] = int(c["y"])
+	if active():
+		if not (e.get("pos") is Array) or (e["pos"] as Array).size() != 2:
+			e["pos"] = [room_center(str(e["room"])).x, room_center(str(e["room"])).y]
+		e["pos"] = [int(e["pos"][0]), int(e["pos"][1])]
+		var w: Dictionary = e["walk"]
+		if w.has("to"):   # 旧格式：{to: 房间, t, dur} → 走到那个房间中心
+			var to := str(w["to"])
+			e["walk"] = {}
+			var p := tile_path(str(e["floor"]), pos(), {_key(DataDB.room_floor(to), room_center(to)): true}, false)
+			_start_walk(p, "search", false)
+		for k in ["walk", "resume"]:
+			var ww: Dictionary = e[k]
+			if ww.has("path"):
+				var np := []
+				for s in ww["path"]:
+					np.append([str(s[0]), int(s[1]), int(s[2])])
+				ww["path"] = np
+		if e["search"].has("cache"):
+			e["search"]["cache"] = int(e["search"]["cache"])
+		reveal(str(e["floor"]), pos())

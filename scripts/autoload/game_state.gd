@@ -73,6 +73,7 @@ func new_game(seed_value: int = -1) -> void:
 	queued_events = []
 	log_lines = []
 	expedition = default_expedition()
+	expedition["world_seed"] = str(rng.seed)
 	lore_fragments = []
 	play_seconds = 0.0
 	add_log(DataDB.text("intro"))
@@ -96,6 +97,7 @@ func default_expedition() -> Dictionary:
 		"combat": {},
 		"pending_event": "",
 		"plan": {"members": 0, "supplies": {}, "start": ""},
+		"pos": [], "fog": {}, "caches": {}, "tiles": 0, "stats": {}, "walk": {}, "search": {}, "resume": {}, "trip_starved": false,
 		"hero": {
 			"hp": armor_max_hp("clothes"),
 			"armor": "clothes",
@@ -200,6 +202,7 @@ func from_dict(d: Dictionary) -> void:
 	for l in d.get("lore_fragments", []):
 		lore_fragments.append(int(l))
 	play_seconds = float(d.get("play_seconds", 0.0))
+	Expedition.migrate_world()
 
 
 # ============ 日志 ============
