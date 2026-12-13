@@ -146,6 +146,9 @@ Note: purifier exists both as a building (净水器) and a job (净水员); the 
 | sfx/alarm | sfx | 警报 | res://assets/audio/sfx/alarm.ogg |  |
 | sfx/radio_static | sfx | 无线电杂音 | res://assets/audio/sfx/radio_static.ogg |  |
 | sfx/victory_jingle | sfx | 胜利/首领击败 (extra) | res://assets/audio/sfx/victory_jingle.ogg |  |
+| sfx/footstep | sfx | 脚步（每格） | res://assets/audio/sfx/footstep.ogg | synthesized original |
+| sfx/fog_reveal | sfx | 迷雾揭示 | res://assets/audio/sfx/fog_reveal.ogg | synthesized original |
+| sfx/cache_open | sfx | 打开散点/搜索 | res://assets/audio/sfx/cache_open.ogg | synthesized original |
 
 ## UI (9-slice, margin 6px, bars 4px)
 
@@ -166,6 +169,69 @@ Note: purifier exists both as a building (净水器) and a job (净水员); the 
 | ui/panel_double | ui | panel_double | res://assets/ui/panel_double.png |  |
 | ui/pip_off | ui | pip_off | res://assets/ui/pip_off.png |  |
 | ui/pip_on | ui | pip_on | res://assets/ui/pip_on.png |  |
+
+| ui/pause | ui | 暂停 | res://assets/icons/ui_controls/pause.png | 32x32 |
+| ui/pause_16 | ui | 暂停 (16x16) | res://assets/icons/ui_controls/pause_16.png | 16x16, drawn natively |
+| ui/play | ui | 继续/播放 | res://assets/icons/ui_controls/play.png | 32x32 |
+| ui/play_16 | ui | 继续/播放 (16x16) | res://assets/icons/ui_controls/play_16.png | 16x16, drawn natively |
+| ui/speed_1x | ui | 速度 1x | res://assets/icons/ui_controls/speed_1x.png | 32x32 |
+| ui/speed_1x_16 | ui | 速度 1x (16x16) | res://assets/icons/ui_controls/speed_1x_16.png | 16x16, drawn natively |
+| ui/speed_2x | ui | 速度 2x | res://assets/icons/ui_controls/speed_2x.png | 32x32 |
+| ui/speed_2x_16 | ui | 速度 2x (16x16) | res://assets/icons/ui_controls/speed_2x_16.png | 16x16, drawn natively |
+| ui/speed_5x | ui | 速度 5x | res://assets/icons/ui_controls/speed_5x.png | 32x32 |
+| ui/speed_5x_16 | ui | 速度 5x (16x16) | res://assets/icons/ui_controls/speed_5x_16.png | 16x16, drawn natively |
+| ui/speed_10x | ui | 速度 10x | res://assets/icons/ui_controls/speed_10x.png | 32x32 |
+| ui/speed_10x_16 | ui | 速度 10x (16x16) | res://assets/icons/ui_controls/speed_10x_16.png | 16x16, drawn natively |
+
+## Tiles (大地图 tiles/map, 16x16)
+
+| key | category | name_zh | path | note |
+|---|---|---|---|---|
+| tile/floor_a | tile | 房间地面 A | res://assets/tiles/map/floor_a.png | atlas index 0 |
+| tile/floor_b | tile | 房间地面 B | res://assets/tiles/map/floor_b.png | atlas index 1 |
+| tile/floor_c | tile | 房间地面 C（裂纹） | res://assets/tiles/map/floor_c.png | atlas index 2 |
+| tile/wall | tile | 墙 | res://assets/tiles/map/wall.png | atlas index 3 |
+| tile/door_open | tile | 门（开） | res://assets/tiles/map/door_open.png | atlas index 4 |
+| tile/door_locked_blue | tile | 上锁门（蓝卡） | res://assets/tiles/map/door_locked_blue.png | atlas index 5 |
+| tile/door_locked_red | tile | 上锁门（红卡） | res://assets/tiles/map/door_locked_red.png | atlas index 6 |
+| tile/stairs_up | tile | 楼梯（上） | res://assets/tiles/map/stairs_up.png | atlas index 7 |
+| tile/stairs_down | tile | 楼梯（下） | res://assets/tiles/map/stairs_down.png | atlas index 8 |
+| tile/elevator | tile | 电梯 | res://assets/tiles/map/elevator.png | atlas index 9 |
+| tile/lobby | tile | 大厅（基地） | res://assets/tiles/map/lobby.png | atlas index 10 |
+| tile/safe_room | tile | 安全屋 | res://assets/tiles/map/safe_room.png | atlas index 11 |
+| tile/rubble | tile | 碎石 | res://assets/tiles/map/rubble.png | atlas index 12 |
+| tile/blocked | tile | 阻塞通道 | res://assets/tiles/map/blocked.png | atlas index 13 |
+| tile/biohazard_seal | tile | 生化封条 | res://assets/tiles/map/biohazard_seal.png | atlas index 14 |
+| tile/loot | tile | 可搜索物 | res://assets/tiles/map/loot.png | atlas index 15 |
+| tile/loot_searched | tile | 已搜索 | res://assets/tiles/map/loot_searched.png | atlas index 16 |
+| tile/enemy_marker | tile | 敌人标记 | res://assets/tiles/map/enemy_marker.png | atlas index 17 |
+| tile/boss_marker | tile | 首领标记 | res://assets/tiles/map/boss_marker.png | atlas index 18 |
+| tile/event_marker | tile | 事件标记（?） | res://assets/tiles/map/event_marker.png | atlas index 19 |
+| tile/fog | tile | 迷雾（完全隐藏） | res://assets/tiles/map/fog.png | atlas index 20 |
+| tile/fog_edge | tile | 迷雾边缘（抖动） | res://assets/tiles/map/fog_edge.png | atlas index 21 |
+| tile/fog_edge_n | tile | 迷雾边缘 北 | res://assets/tiles/map/fog_edge_n.png | atlas index 22 |
+| tile/fog_edge_s | tile | 迷雾边缘 南 | res://assets/tiles/map/fog_edge_s.png | atlas index 23 |
+| tile/fog_edge_w | tile | 迷雾边缘 西 | res://assets/tiles/map/fog_edge_w.png | atlas index 24 |
+| tile/fog_edge_e | tile | 迷雾边缘 东 | res://assets/tiles/map/fog_edge_e.png | atlas index 25 |
+| tile/explored_dim | tile | 已探索变暗叠加 | res://assets/tiles/map/explored_dim.png | atlas index 26 |
+| tile/team_marker | tile | 队伍标记 | res://assets/tiles/map/team_marker.png | atlas index 27 |
+| tile/team_marker_blink | tile | 队伍标记（闪烁帧） | res://assets/tiles/map/team_marker_blink.png | atlas index 28 |
+| tile/path_dot | tile | 路径点 | res://assets/tiles/map/path_dot.png | atlas index 29 |
+| tile/corridor | tile | 走廊 | res://assets/tiles/map/corridor.png | atlas index 30 |
+| tile/room_floor | tile | 房间地面 | res://assets/tiles/map/room_floor.png | atlas index 31 |
+| tile/room_floor_b | tile | 房间地面 B | res://assets/tiles/map/room_floor_b.png | atlas index 32 |
+| tile/room_floor_c | tile | 房间地面 C | res://assets/tiles/map/room_floor_c.png | atlas index 33 |
+| tile/room_unknown | tile | 未知房间（?） | res://assets/tiles/map/room_unknown.png | atlas index 34 |
+| tile/cache_box | tile | 散点：箱子 | res://assets/tiles/map/cache_box.png | atlas index 35 |
+| tile/cache_box_opened | tile | 散点：箱子（已搜索） | res://assets/tiles/map/cache_box_opened.png | atlas index 36 |
+| tile/cache_body | tile | 散点：尸体 | res://assets/tiles/map/cache_body.png | atlas index 37 |
+| tile/cache_body_opened | tile | 散点：尸体（已搜索） | res://assets/tiles/map/cache_body_opened.png | atlas index 38 |
+| tile/cache_cabinet | tile | 散点：柜子 | res://assets/tiles/map/cache_cabinet.png | atlas index 39 |
+| tile/cache_cabinet_opened | tile | 散点：柜子（已搜索） | res://assets/tiles/map/cache_cabinet_opened.png | atlas index 40 |
+| tile/exit_stairs | tile | 出口：楼梯 | res://assets/tiles/map/exit_stairs.png | atlas index 41 |
+| tile/exit_elevator | tile | 出口：电梯 | res://assets/tiles/map/exit_elevator.png | atlas index 42 |
+| tile/exit_lobby | tile | 出口：大厅 | res://assets/tiles/map/exit_lobby.png | atlas index 43 |
+| tile/map_tileset | tile | 地图图块图集 | res://assets/tiles/map/map_tileset.png | 8 columns, see tiles/map/TILESET.md |
 
 ## Font
 

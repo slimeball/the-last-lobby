@@ -1,4 +1,4 @@
-# CREDITS — 逃离研究所 (Escape the Institute) assets
+# CREDITS — 最后的大厅 (The Last Lobby) assets
 
 All third-party assets below are free for commercial use. Items marked **CC-BY 3.0** REQUIRE attribution: keep this file (or an in-game credits screen) shipped with the game.
 
@@ -102,6 +102,11 @@ License texts: `fonts/OFL.txt`, `licenses/CC0-1.0.txt`, `licenses/CC-BY-3.0.txt`
 | audio/sfx/generator_start.ogg | (original) generator start | Generated procedurally (numpy) by g-3 – work/build_synth.py | n/a | Original work, no third-party license | Synthesized from scratch |
 | audio/sfx/generator_stop.ogg | (original) generator stop | Generated procedurally (numpy) by g-3 – work/build_synth.py | n/a | Original work, no third-party license | Synthesized from scratch |
 | ui/*.png (button_*, panel*, input, bar_*, pip_*, divider) | (original) minimal dark-sci-fi 9-slice UI textures | Drawn procedurally (Pillow) by g-3 – work/build_ui.py | n/a | Original work, no third-party license | Drawn from scratch; Kenney UI Pack was reviewed but not used (too bright/glossy) |
+| icons/ui_controls/*.png (pause, play, speed_1x/2x/5x/10x; 32x32 and _16) | (original) pause/play/speed buttons | Drawn procedurally (Pillow) by g-3 – work/build_round3.py, work/build_controls16.py | n/a | Original work, no third-party license | Drawn from scratch, pixel numerals |
+| tiles/map/*.png, tiles/map/map_tileset.png | (original) 16x16 world-map tileset (44 tiles) | Drawn procedurally (Pillow) by g-3 – work/build_round3.py, work/build_spec_tiles.py | n/a | Original work, no third-party license | Drawn from scratch |
+| audio/sfx/footstep.ogg | (original) soft footstep | Synthesized (numpy) by g-3 – work/build_sfx3.py | n/a | Original work, no third-party license | Synthesized from scratch |
+| audio/sfx/fog_reveal.ogg | (original) fog reveal whoosh + faint chime | Synthesized (numpy) by g-3 – work/build_sfx3.py | n/a | Original work, no third-party license | Synthesized from scratch |
+| audio/sfx/cache_open.ogg | (original) cache open: latch, creak, thud | Synthesized (numpy) by g-3 – work/build_sfx3.py | n/a | Original work, no third-party license | Synthesized from scratch |
 
 ## Verification notes
 

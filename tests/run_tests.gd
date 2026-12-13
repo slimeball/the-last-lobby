@@ -15,7 +15,7 @@ func _initialize() -> void:
 	pass
 
 
-func _process(_d: float) -> bool:
+func _process(_d: float):
 	GS = root.get_node("GameState")
 	CLOCK = root.get_node("TickClock")
 	SAVE = root.get_node("SaveSystem")
@@ -54,6 +54,7 @@ func _process(_d: float) -> bool:
 	test_search_duration()
 	test_battery_data()
 	test_stage3_rules()
+	test_pause_and_speed()
 	if OS.get_environment("PACING_SEEDS") != "0":
 		test_baton_always()
 	print("")
@@ -261,10 +262,189 @@ func test_starvation() -> void:
 
 
 func test_debug_scale() -> void:
-	CLOCK.debug_fast = true
-	check(is_equal_approx(CLOCK.time_scale(), CLOCK.tick_seconds / CLOCK.debug_tick_seconds), "调试加速倍率错误")
-	CLOCK.debug_fast = false
-	check(is_equal_approx(CLOCK.time_scale(), 1.0), "关闭调试后倍率应为 1")
+	CLOCK.from_dict({})
+	var want_speeds: Array = [1, 2, 5, 10]
+	var tc = DB.cfg("time_controls", {})
+	if tc is Dictionary and not (tc.get("speeds", []) as Array).is_empty():
+		want_speeds = []
+		for v in tc.get("speeds", []):
+			want_speeds.append(int(v))
+	var got := []
+	for v in CLOCK.speeds:
+		got.append(int(v))
+	check(got == want_speeds, "倍速档位应来自 config.time_controls.speeds：%s" % str(got))
+	check(CLOCK.speed() == 1, "初始速度应为 1x")
+	var seen := []
+	for i in CLOCK.speeds.size():
+		CLOCK.cycle_speed()
+		seen.append(CLOCK.speed())
+	var want := want_speeds.slice(1)
+	want.append(want_speeds[0])
+	check(seen == want, "速度循环顺序错误：%s，应为 %s" % [str(seen), str(want)])
+	print("speed cycle: ", seen)
+
+
+func _sim_snapshot() -> String:
+	return JSON.stringify([GS.to_dict(), CLOCK.tick_count, CLOCK.acc, GS.expedition], "", true)
+
+
+func test_pause_and_speed() -> void:
+	GS.new_game(77)
+	CLOCK.from_dict({})
+	CLOCK.set_paused(false)
+	for i in 40:
+		CLOCK.advance_real(0.5)
+	var before := _sim_snapshot()
+	CLOCK.set_paused(true)
+	for i in 200:
+		CLOCK.advance_real(0.5)
+	check(_sim_snapshot() == before, "暂停期间状态发生了变化")
+	CLOCK.set_paused(false)
+	CLOCK.advance_real(0.5)
+	check(_sim_snapshot() != before, "继续后状态应继续推进")
+	# 探险中暂停
+	_setup_expedition()
+	CLOCK.from_dict({})
+	var EX = root.get_node("Expedition")
+	EX.set_plan_members(1)
+	check(EX.depart("f1"), "暂停测试：应能出发")
+	for i in 3:
+		CLOCK.advance_real(0.5)
+	var ex_before := _sim_snapshot()
+	CLOCK.set_paused(true)
+	for i in 100:
+		CLOCK.advance_real(0.5)
+	check(_sim_snapshot() == ex_before, "暂停期间探险状态发生了变化")
+	CLOCK.set_paused(false)
+	# 倍速比例
+	var first := -1.0
+	var first_sp := 1
+	for sp in CLOCK.speeds:
+		GS.new_game(78)
+		CLOCK.from_dict({})
+		CLOCK.set_paused(false)
+		CLOCK.set_speed(int(sp))
+		var t0: float = CLOCK.tick_count * CLOCK.tick_seconds + CLOCK.acc
+		for i in 20:
+			CLOCK.advance_real(0.25)
+		var adv: float = CLOCK.tick_count * CLOCK.tick_seconds + CLOCK.acc - t0
+		if first < 0.0:
+			first = adv
+			first_sp = int(sp)
+		var want := first * float(sp) / float(first_sp)
+		check(abs(adv - want) < 0.01, "速度 %dx：5 秒真实时间推进了 %.2f 秒模拟时间，应为 %.2f" % [int(sp), adv, want])
+		print("speed %dx: 5s real -> %.2fs sim" % [int(sp), adv])
+	CLOCK.set_speed(1)
+	GS.new_game(79)
+	CLOCK.from_dict({})
+	CLOCK.set_speed(5)
+	CLOCK.set_paused(true)
+	var b2 := _sim_snapshot()
+	for i in 50:
+		CLOCK.advance_real(0.5)
+	check(_sim_snapshot() == b2, "5x 下暂停也应冻结")
+	CLOCK.set_paused(false)
+	# 存档往返：暂停状态和倍速
+	CLOCK.set_speed(5)
+	CLOCK.set_paused(true)
+	var sv: Dictionary = SAVE.build_save()
+	CLOCK.set_paused(false)
+	CLOCK.set_speed(1)
+	check(SAVE.apply_save(JSON.parse_string(JSON.stringify(sv))), "暂停存档读档失败")
+	check(CLOCK.paused, "读档后应保持暂停")
+	if CLOCK.remember_speed:
+		check(CLOCK.speed() == 5, "读档后应记住倍速 5x，实际 %dx" % CLOCK.speed())
+	roundtrip_check("暂停中")
+	CLOCK.set_paused(false)
+	CLOCK.set_speed(1)
+	var old: Dictionary = SAVE.build_save()
+	old["clock"].erase("paused")
+	old["clock"].erase("speed")
+	CLOCK.set_paused(true)
+	check(SAVE.apply_save(JSON.parse_string(JSON.stringify(old))) and not CLOCK.paused and CLOCK.speed() == 1, "旧存档应读成未暂停、1x")
+	CLOCK.from_dict({})
+	print("pause/speed: done")
+
+
+func _text_fits(c: Control) -> String:
+	var font: Font = c.get_theme_font("font")
+	var fs: int = c.get_theme_font_size("font_size")
+	var text := ""
+	var pad := 0.0
+	var icon_w := 0.0
+	if c is Button:
+		text = (c as Button).text
+		var sb: StyleBox = c.get_theme_stylebox("normal")
+		pad = sb.get_margin(SIDE_LEFT) + sb.get_margin(SIDE_RIGHT)
+		var ic: Texture2D = (c as Button).icon
+		if ic != null:
+			icon_w = ic.get_width()
+			var imw: int = c.get_theme_constant("icon_max_width")
+			if imw > 0:
+				icon_w = minf(icon_w, float(imw))
+			icon_w += c.get_theme_constant("h_separation")
+	elif c is Label:
+		text = (c as Label).text
+	if text == "":
+		return ""
+	var avail := c.size.x - pad - icon_w
+	if c is Label and (c as Label).clip_text and (c as Label).text_overrun_behavior != TextServer.OVERRUN_NO_TRIMMING:
+		var w0 := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		if w0 > avail + 1.0:
+			return "被省略号截断：文字宽 %.0f > 可用宽 %.0f" % [w0, avail]
+	if c.autowrap_mode != TextServer.AUTOWRAP_OFF:
+		var sz := font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, avail, fs)
+		if sz.y > c.size.y + 1.0:
+			return "换行后高度 %.0f > 控件高度 %.0f" % [sz.y, c.size.y]
+		return ""
+	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	if w > avail + 1.0:
+		return "文字宽 %.0f > 可用宽 %.0f" % [w, avail]
+	if font.get_height(fs) > c.size.y + 1.0:
+		return "文字高 > 控件高"
+	return ""
+
+
+func _walk_controls(n: Node, out: Array) -> void:
+	for ch in n.get_children():
+		if ch is Control and (ch as Control).is_visible_in_tree():
+			var c := ch as Control
+			if c is Button or c is Label:
+				var why := _text_fits(c)
+				if why != "":
+					var t: String = (c as Button).text if c is Button else (c as Label).text
+					out.append("%s 「%s」：%s" % [c.get_class(), t, why])
+		_walk_controls(ch, out)
+
+
+func test_ui_text_fits() -> void:
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	root.add_child(main)
+	GS.new_game(5)
+	CLOCK.from_dict({})
+	GS.resources["scrap"] = 99.0
+	GS.upgrade_generator()
+	for i in 8:
+		GS.resources["scrap"] = 99.0
+		GS.build("bed")
+	for i in 6:
+		GS.add_survivor("测试")
+	GS.resources["scrap"] = 99.0
+	GS.resources["parts"] = 60.0
+	GS.build("workbench")
+	GS.craft("crowbar")
+	GS.add_resource("card_blue", 1)
+	GS.check_stages()
+	for tab in ["lobby", "survivors", "explore", "lore"]:
+		main.current_tab = tab
+		main._refresh()
+		var bad := []
+		_walk_controls(main, bad)
+		for b in bad:
+			fails.append("界面文字被截断（%s 页）：%s" % [tab, b])
+		print("ui text check [", tab, "]: ", "OK" if bad.is_empty() else str(bad))
+	root.remove_child(main)
+	main.free()
 
 
 func test_team_weapon() -> void:

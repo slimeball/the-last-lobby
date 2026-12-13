@@ -46,6 +46,10 @@ var event_label: Label
 var event_choices: VBoxContainer
 var _event_key := ""
 var btn_debug: Button
+var btn_pause: Button
+var objective_label: Label
+var _explore_hint_done := false
+var _flash_tween: Tween
 var stage_label: Label
 var _refresh_t := 0.0
 
@@ -148,14 +152,33 @@ func _build_layout() -> void:
 
 	var top := HBoxContainer.new()
 	outer.add_child(top)
-	top.add_child(_label("逃离研究所", C_ACCENT, FS_BIG))
+	var title := _label("The Last Lobby", C_ACCENT, FS_BIG)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.size_flags_stretch_ratio = 0.9
+	top.add_child(title)
+	var stage_box := VBoxContainer.new()
+	stage_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	stage_box.size_flags_stretch_ratio = 1.1
+	stage_box.add_theme_constant_override("separation", 0)
+	top.add_child(stage_box)
 	stage_label = _label("", C_DIM)
-	stage_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top.add_child(stage_label)
+	stage_box.add_child(stage_label)
+	objective_label = _label("", C_ACCENT)
+	objective_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	objective_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	stage_box.add_child(objective_label)
+	btn_pause = Button.new()
+	btn_pause.text = "暂停"
+	btn_pause.tooltip_text = "暂停 / 继续（空格）"
+	btn_pause.pressed.connect(func(): TickClock.toggle_pause())
+	btn_pause.visible = TickClock.pause_enabled
+	top.add_child(btn_pause)
 	btn_debug = Button.new()
-	btn_debug.text = "调试加速 关"
-	btn_debug.pressed.connect(_toggle_debug)
+	btn_debug.text = "速度 1x"
+	btn_debug.tooltip_text = "点击切换速度：1x → 2x → 5x → 10x → 1x"
+	btn_debug.pressed.connect(func(): TickClock.cycle_speed(); _update_time_buttons())
 	top.add_child(btn_debug)
+	TickClock.controls_changed.connect(_update_time_buttons)
 	var btn_save := Button.new()
 	btn_save.text = "存档"
 	btn_save.pressed.connect(func(): SaveSystem.save_game(); GameState.add_log("已存档。"))
@@ -344,7 +367,6 @@ func _build_survivors(p: VBoxContainer) -> void:
 		jic.texture = AssetDB.icon("job", id)
 		row.add_child(jic)
 		var name_l := _label("")
-		name_l.custom_minimum_size = Vector2(170, 0)
 		row.add_child(name_l)
 		var minus := Button.new()
 		minus.text = " - "
@@ -494,7 +516,6 @@ func _build_prepare(p: VBoxContainer) -> void:
 	p.add_child(heal)
 	var frow := HBoxContainer.new()
 	var fl_l := _label("")
-	fl_l.custom_minimum_size = Vector2(170, 0)
 	_upd(fl_l, func(l): l.text = "目标楼层：%s" % str(DataDB.map(Expedition.plan_floor()).get("name", "")))
 	frow.add_child(fl_l)
 	for fl in Expedition.STAGE_FLOORS:
@@ -505,7 +526,6 @@ func _build_prepare(p: VBoxContainer) -> void:
 	# 出发点：大厅，或任何楼梯 / 电梯房间已清空的楼层
 	var srow := HBoxContainer.new()
 	var sl := _label("")
-	sl.custom_minimum_size = Vector2(170, 0)
 	_upd(sl, func(l): l.text = "出发点：%s" % ("大厅" if Expedition.plan_start() == Expedition.lobby_id() else str(Expedition.room(Expedition.plan_start()).get("name", ""))))
 	srow.add_child(sl)
 	for sid in Expedition.start_options():
@@ -517,7 +537,6 @@ func _build_prepare(p: VBoxContainer) -> void:
 	p.add_child(srow)
 	var mrow := HBoxContainer.new()
 	var ml := _label("")
-	ml.custom_minimum_size = Vector2(170, 0)
 	_upd(ml, func(l): l.text = "队员 %d（最多 %d，基地可用 %d）" % [int(Expedition.plan()["members"]), Expedition.plan_max_members(), Expedition.available_members()])
 	mrow.add_child(ml)
 	mrow.add_child(_small_btn(" - ", func(): Expedition.set_plan_members(int(Expedition.plan()["members"]) - 1)))
@@ -526,7 +545,6 @@ func _build_prepare(p: VBoxContainer) -> void:
 	for rid in ["food", "water", "meds", "ammo", "battery"]:
 		var row := HBoxContainer.new()
 		var l := _label("")
-		l.custom_minimum_size = Vector2(170, 0)
 		var id: String = rid
 		_upd(l, func(x): x.text = "带 %s %d（仓库 %s）" % [DataDB.display_name(id), int(Expedition.plan()["supplies"].get(id, 0)), GameState._fmt(floorf(GameState.res(id)))])
 		row.add_child(l)
@@ -708,6 +726,12 @@ func _refresh() -> void:
 	var gs := GameState
 	var stage_names := {"P0": "惊魂", "P1": "灯火", "P2": "据点", "P3": "出击", "P4": "上楼", "P5": "深入", "P6": "结局"}
 	stage_label.text = "   阶段 %s %s" % [gs.stages[-1], stage_names.get(gs.stages[-1], "")]
+	var obj := current_objective()
+	objective_label.text = ("   目标：" + obj) if obj != "" else ""
+	objective_label.tooltip_text = obj
+	objective_label.visible = obj != ""
+	_update_time_buttons()
+	_update_explore_hint()
 	tab_buttons["survivors"].visible = gs.stages.has("P1")
 	tab_buttons["explore"].visible = gs.stages.has("P3") or Expedition.in_combat()
 	tab_buttons["lobby"].visible = tab_buttons["survivors"].visible
@@ -760,6 +784,7 @@ func _refresh() -> void:
 		var mx := gs.building_max(id)
 		b.text = "%s %d/%d  %s" % [DataDB.display_name(id), n, mx, "已满" if n >= mx else gs.format_cost(gs.building_price(id))]
 		b.disabled = not gs.can_build(id)
+		b.tooltip_text = b.text
 	build_header.visible = any_build
 	var any_craft := false
 	for id in craft_buttons:
@@ -768,6 +793,7 @@ func _refresh() -> void:
 		any_craft = any_craft or b.visible
 		b.text = "%s  %s" % [DataDB.row("crafting", id).get("name", id), gs.format_cost(DataDB.row("crafting", id).get("cost", {}))]
 		b.disabled = not gs.can_craft(id)
+		b.tooltip_text = b.text
 	craft_header.visible = any_craft
 
 	# 幸存者
@@ -850,9 +876,52 @@ func _rebuild_log() -> void:
 			break
 
 
-func _toggle_debug() -> void:
-	TickClock.debug_fast = not TickClock.debug_fast
-	btn_debug.text = "调试加速 ×%d" % int(TickClock.time_scale()) if TickClock.debug_fast else "调试加速 关"
+func _update_time_buttons() -> void:
+	btn_pause.text = "继续" if TickClock.paused else "暂停"
+	btn_pause.icon = _control_icon("play" if TickClock.paused else "pause")
+	btn_debug.text = "速度 %dx" % TickClock.speed()
+	btn_debug.icon = _control_icon("speed_%dx" % TickClock.speed())
+
+
+## g-3 的控制图标（assets/icons/ui_controls，16px）；mapping.json 里没有登记时按路径直接加载，再没有就只用文字
+func _control_icon(id: String) -> Texture2D:
+	if AssetDB.resolve("ui", id + "_16") != "":
+		return AssetDB.icon("ui", id + "_16")
+	var p := "res://assets/icons/ui_controls/%s_16.png" % id
+	return load(p) if ResourceLoader.exists(p) else null
+
+
+## 当前目标：config.objectives，按当前阶段取；没有对应项时为空
+func current_objective() -> String:
+	var o = DataDB.cfg("objectives", {})
+	if not (o is Dictionary):
+		return ""
+	return str(o.get(str(GameState.stages[-1]), ""))
+
+
+## 探险页签第一次可用时闪烁提示一次（只是提示，不写日志：g-1 的 objectives 已给出当前目标）
+func _update_explore_hint() -> void:
+	var b: Button = tab_buttons.get("explore")
+	if b == null or not b.visible:
+		return
+	if _explore_hint_done:
+		return
+	_explore_hint_done = true
+	if current_tab == "explore":
+		return
+	_flash_tween = create_tween().set_loops(6)
+	_flash_tween.tween_property(b, "modulate", Color(1.6, 1.6, 0.6), 0.35)
+	_flash_tween.tween_property(b, "modulate", Color.WHITE, 0.35)
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	# 暂停快捷键来自 config.time_controls.pause_key（缺省 space）
+	if not TickClock.pause_enabled or not (event is InputEventKey) or not event.pressed or event.echo:
+		return
+	var key := str(DataDB.cfg("time_controls", {}).get("pause_key", "space")) if DataDB.cfg("time_controls", {}) is Dictionary else "space"
+	if key == "space" and (event as InputEventKey).keycode == KEY_SPACE:
+		TickClock.toggle_pause()
+		get_viewport().set_input_as_handled()
 
 
 func _reset() -> void:

@@ -65,5 +65,69 @@
       "stair_or_elevator_room_cleared"
     ],
     "supply_cost": "normal"
+  },
+  "world_map": {
+    "room_block": 3,
+    "corridor_width": 1,
+    "size": [
+      15,
+      11
+    ],
+    "reveal_radius": 2,
+    "tile_seconds": 3,
+    "tiles_per_supply_step": 3,
+    "no_supply_damage_per_supply_step": 2,
+    "show_return_cost": true,
+    "safe_room_teleport": false,
+    "caches": {
+      "per_floor": 6,
+      "search_seconds": 5,
+      "loot_table": [
+        {
+          "scrap": 3
+        },
+        {
+          "food": 3
+        },
+        {
+          "water": 3
+        },
+        {
+          "parts": 2
+        },
+        {
+          "ammo": 3
+        },
+        {
+          "meds": 1
+        }
+      ]
+    },
+    "on_starve_wipe": {
+      "lose_backpack": true,
+      "all_members_die": true,
+      "hero_hp": 1,
+      "keep_key_items": true
+    }
+  },
+  "time_controls": {
+    "pause": true,
+    "pause_key": "space",
+    "speeds": [
+      1,
+      2,
+      5,
+      10
+    ],
+    "remember_speed": true
+  },
+  "objectives": {
+    "P0": "搜索大厅，凑够材料启动发电机",
+    "P1": "给发电机加燃料，盖床位，等幸存者来",
+    "P2": "安排分工，攒够 5 个人，造出撬棍",
+    "P3": "组队探索一楼：清空保安室，拿到蓝卡",
+    "P4": "探索二楼，找到红卡；发电机升到 Lv2",
+    "P5": "坐货运电梯下到地下室，修好发电机 Lv3，找到无线电零件",
+    "P6": "消灭零号，修好电台"
   }
 }

@@ -414,5 +414,305 @@
   "name_zh": "首领战（备用）",
   "path": "res://assets/audio/music/alt/boss_battle_urgent_srg774.ogg",
   "note": "previous boss track (Urgent, SRG774, CC0), kept as alternate"
+ },
+ "ui/pause": {
+  "name_zh": "暂停",
+  "path": "res://assets/icons/ui_controls/pause.png",
+  "note": "32x32"
+ },
+ "ui/pause_16": {
+  "name_zh": "暂停 (16x16)",
+  "path": "res://assets/icons/ui_controls/pause_16.png",
+  "note": "16x16, drawn natively"
+ },
+ "ui/play": {
+  "name_zh": "继续/播放",
+  "path": "res://assets/icons/ui_controls/play.png",
+  "note": "32x32"
+ },
+ "ui/play_16": {
+  "name_zh": "继续/播放 (16x16)",
+  "path": "res://assets/icons/ui_controls/play_16.png",
+  "note": "16x16, drawn natively"
+ },
+ "ui/speed_1x": {
+  "name_zh": "速度 1x",
+  "path": "res://assets/icons/ui_controls/speed_1x.png",
+  "note": "32x32"
+ },
+ "ui/speed_1x_16": {
+  "name_zh": "速度 1x (16x16)",
+  "path": "res://assets/icons/ui_controls/speed_1x_16.png",
+  "note": "16x16, drawn natively"
+ },
+ "ui/speed_2x": {
+  "name_zh": "速度 2x",
+  "path": "res://assets/icons/ui_controls/speed_2x.png",
+  "note": "32x32"
+ },
+ "ui/speed_2x_16": {
+  "name_zh": "速度 2x (16x16)",
+  "path": "res://assets/icons/ui_controls/speed_2x_16.png",
+  "note": "16x16, drawn natively"
+ },
+ "ui/speed_5x": {
+  "name_zh": "速度 5x",
+  "path": "res://assets/icons/ui_controls/speed_5x.png",
+  "note": "32x32"
+ },
+ "ui/speed_5x_16": {
+  "name_zh": "速度 5x (16x16)",
+  "path": "res://assets/icons/ui_controls/speed_5x_16.png",
+  "note": "16x16, drawn natively"
+ },
+ "ui/speed_10x": {
+  "name_zh": "速度 10x",
+  "path": "res://assets/icons/ui_controls/speed_10x.png",
+  "note": "32x32"
+ },
+ "ui/speed_10x_16": {
+  "name_zh": "速度 10x (16x16)",
+  "path": "res://assets/icons/ui_controls/speed_10x_16.png",
+  "note": "16x16, drawn natively"
+ },
+ "tile/floor_a": {
+  "name_zh": "房间地面 A",
+  "path": "res://assets/tiles/map/floor_a.png",
+  "note": "atlas index 0"
+ },
+ "tile/floor_b": {
+  "name_zh": "房间地面 B",
+  "path": "res://assets/tiles/map/floor_b.png",
+  "note": "atlas index 1"
+ },
+ "tile/floor_c": {
+  "name_zh": "房间地面 C（裂纹）",
+  "path": "res://assets/tiles/map/floor_c.png",
+  "note": "atlas index 2"
+ },
+ "tile/wall": {
+  "name_zh": "墙",
+  "path": "res://assets/tiles/map/wall.png",
+  "note": "atlas index 3"
+ },
+ "tile/door_open": {
+  "name_zh": "门（开）",
+  "path": "res://assets/tiles/map/door_open.png",
+  "note": "atlas index 4"
+ },
+ "tile/door_locked_blue": {
+  "name_zh": "上锁门（蓝卡）",
+  "path": "res://assets/tiles/map/door_locked_blue.png",
+  "note": "atlas index 5"
+ },
+ "tile/door_locked_red": {
+  "name_zh": "上锁门（红卡）",
+  "path": "res://assets/tiles/map/door_locked_red.png",
+  "note": "atlas index 6"
+ },
+ "tile/stairs_up": {
+  "name_zh": "楼梯（上）",
+  "path": "res://assets/tiles/map/stairs_up.png",
+  "note": "atlas index 7"
+ },
+ "tile/stairs_down": {
+  "name_zh": "楼梯（下）",
+  "path": "res://assets/tiles/map/stairs_down.png",
+  "note": "atlas index 8"
+ },
+ "tile/elevator": {
+  "name_zh": "电梯",
+  "path": "res://assets/tiles/map/elevator.png",
+  "note": "atlas index 9"
+ },
+ "tile/lobby": {
+  "name_zh": "大厅（基地）",
+  "path": "res://assets/tiles/map/lobby.png",
+  "note": "atlas index 10"
+ },
+ "tile/safe_room": {
+  "name_zh": "安全屋",
+  "path": "res://assets/tiles/map/safe_room.png",
+  "note": "atlas index 11"
+ },
+ "tile/rubble": {
+  "name_zh": "碎石",
+  "path": "res://assets/tiles/map/rubble.png",
+  "note": "atlas index 12"
+ },
+ "tile/blocked": {
+  "name_zh": "阻塞通道",
+  "path": "res://assets/tiles/map/blocked.png",
+  "note": "atlas index 13"
+ },
+ "tile/biohazard_seal": {
+  "name_zh": "生化封条",
+  "path": "res://assets/tiles/map/biohazard_seal.png",
+  "note": "atlas index 14"
+ },
+ "tile/loot": {
+  "name_zh": "可搜索物",
+  "path": "res://assets/tiles/map/loot.png",
+  "note": "atlas index 15"
+ },
+ "tile/loot_searched": {
+  "name_zh": "已搜索",
+  "path": "res://assets/tiles/map/loot_searched.png",
+  "note": "atlas index 16"
+ },
+ "tile/enemy_marker": {
+  "name_zh": "敌人标记",
+  "path": "res://assets/tiles/map/enemy_marker.png",
+  "note": "atlas index 17"
+ },
+ "tile/boss_marker": {
+  "name_zh": "首领标记",
+  "path": "res://assets/tiles/map/boss_marker.png",
+  "note": "atlas index 18"
+ },
+ "tile/event_marker": {
+  "name_zh": "事件标记（?）",
+  "path": "res://assets/tiles/map/event_marker.png",
+  "note": "atlas index 19"
+ },
+ "tile/fog": {
+  "name_zh": "迷雾（完全隐藏）",
+  "path": "res://assets/tiles/map/fog.png",
+  "note": "atlas index 20"
+ },
+ "tile/fog_edge": {
+  "name_zh": "迷雾边缘（抖动）",
+  "path": "res://assets/tiles/map/fog_edge.png",
+  "note": "atlas index 21"
+ },
+ "tile/fog_edge_n": {
+  "name_zh": "迷雾边缘 北",
+  "path": "res://assets/tiles/map/fog_edge_n.png",
+  "note": "atlas index 22"
+ },
+ "tile/fog_edge_s": {
+  "name_zh": "迷雾边缘 南",
+  "path": "res://assets/tiles/map/fog_edge_s.png",
+  "note": "atlas index 23"
+ },
+ "tile/fog_edge_w": {
+  "name_zh": "迷雾边缘 西",
+  "path": "res://assets/tiles/map/fog_edge_w.png",
+  "note": "atlas index 24"
+ },
+ "tile/fog_edge_e": {
+  "name_zh": "迷雾边缘 东",
+  "path": "res://assets/tiles/map/fog_edge_e.png",
+  "note": "atlas index 25"
+ },
+ "tile/explored_dim": {
+  "name_zh": "已探索变暗叠加",
+  "path": "res://assets/tiles/map/explored_dim.png",
+  "note": "atlas index 26"
+ },
+ "tile/team_marker": {
+  "name_zh": "队伍标记",
+  "path": "res://assets/tiles/map/team_marker.png",
+  "note": "atlas index 27"
+ },
+ "tile/team_marker_blink": {
+  "name_zh": "队伍标记（闪烁帧）",
+  "path": "res://assets/tiles/map/team_marker_blink.png",
+  "note": "atlas index 28"
+ },
+ "tile/path_dot": {
+  "name_zh": "路径点",
+  "path": "res://assets/tiles/map/path_dot.png",
+  "note": "atlas index 29"
+ },
+ "tile/corridor": {
+  "name_zh": "走廊",
+  "path": "res://assets/tiles/map/corridor.png",
+  "note": "atlas index 30"
+ },
+ "tile/room_floor": {
+  "name_zh": "房间地面",
+  "path": "res://assets/tiles/map/room_floor.png",
+  "note": "atlas index 31"
+ },
+ "tile/room_floor_b": {
+  "name_zh": "房间地面 B",
+  "path": "res://assets/tiles/map/room_floor_b.png",
+  "note": "atlas index 32"
+ },
+ "tile/room_floor_c": {
+  "name_zh": "房间地面 C",
+  "path": "res://assets/tiles/map/room_floor_c.png",
+  "note": "atlas index 33"
+ },
+ "tile/room_unknown": {
+  "name_zh": "未知房间（?）",
+  "path": "res://assets/tiles/map/room_unknown.png",
+  "note": "atlas index 34"
+ },
+ "tile/cache_box": {
+  "name_zh": "散点：箱子",
+  "path": "res://assets/tiles/map/cache_box.png",
+  "note": "atlas index 35"
+ },
+ "tile/cache_box_opened": {
+  "name_zh": "散点：箱子（已搜索）",
+  "path": "res://assets/tiles/map/cache_box_opened.png",
+  "note": "atlas index 36"
+ },
+ "tile/cache_body": {
+  "name_zh": "散点：尸体",
+  "path": "res://assets/tiles/map/cache_body.png",
+  "note": "atlas index 37"
+ },
+ "tile/cache_body_opened": {
+  "name_zh": "散点：尸体（已搜索）",
+  "path": "res://assets/tiles/map/cache_body_opened.png",
+  "note": "atlas index 38"
+ },
+ "tile/cache_cabinet": {
+  "name_zh": "散点：柜子",
+  "path": "res://assets/tiles/map/cache_cabinet.png",
+  "note": "atlas index 39"
+ },
+ "tile/cache_cabinet_opened": {
+  "name_zh": "散点：柜子（已搜索）",
+  "path": "res://assets/tiles/map/cache_cabinet_opened.png",
+  "note": "atlas index 40"
+ },
+ "tile/exit_stairs": {
+  "name_zh": "出口：楼梯",
+  "path": "res://assets/tiles/map/exit_stairs.png",
+  "note": "atlas index 41"
+ },
+ "tile/exit_elevator": {
+  "name_zh": "出口：电梯",
+  "path": "res://assets/tiles/map/exit_elevator.png",
+  "note": "atlas index 42"
+ },
+ "tile/exit_lobby": {
+  "name_zh": "出口：大厅",
+  "path": "res://assets/tiles/map/exit_lobby.png",
+  "note": "atlas index 43"
+ },
+ "tile/map_tileset": {
+  "name_zh": "地图图块图集",
+  "path": "res://assets/tiles/map/map_tileset.png",
+  "note": "8 columns, see tiles/map/TILESET.md"
+ },
+ "sfx/footstep": {
+  "name_zh": "脚步（每格）",
+  "path": "res://assets/audio/sfx/footstep.ogg",
+  "note": "synthesized original"
+ },
+ "sfx/fog_reveal": {
+  "name_zh": "迷雾揭示",
+  "path": "res://assets/audio/sfx/fog_reveal.ogg",
+  "note": "synthesized original"
+ },
+ "sfx/cache_open": {
+  "name_zh": "打开散点/搜索",
+  "path": "res://assets/audio/sfx/cache_open.ogg",
+  "note": "synthesized original"
  }
 }
