@@ -15,6 +15,8 @@ echo "== main scene 300 frames"
 if grep -E "SCRIPT ERROR|Parse Error|Compile Error" /tmp/escape_main.log; then fail=1; fi
 echo "== smoke tests"
 "$G" --headless --path . -s res://tests/run_tests.gd || fail=1
+echo "== key focus test (space/enter after clicking a button)"
+"$G" --headless --path . -s res://tests/key_focus_test.gd || fail=1
 echo "== ui text check (needs a window: xvfb)"
 if command -v xvfb-run >/dev/null 2>&1; then
   xvfb-run -a -s "-screen 0 1280x720x24" "$G" --path . --rendering-driver opengl3 -s res://tests/check_ui_text.gd >/tmp/escape_ui.log 2>&1 || fail=1

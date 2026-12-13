@@ -61,6 +61,7 @@ func _process(_d: float):
 			_click(b)
 			kf_phase = 1
 		1:
+			check(int(GS.buildings.get("bed", 0)) == 1, "点击应建出 1 张床位，实际 %s" % str(GS.buildings.get("bed", 0)))
 			var owner_ = root.gui_get_focus_owner()
 			print("focus owner after click: ", owner_)
 			check(b.focus_mode == Control.FOCUS_NONE, "动作按钮应为 FOCUS_NONE")
