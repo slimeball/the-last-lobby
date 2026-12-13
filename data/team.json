@@ -25,7 +25,7 @@
     "f2": 3,
     "b1": 3
   },
-  "backpack_slots": 12,
+  "backpack_slots": 16,
   "move_cost": {
     "small": {
       "food": 1,

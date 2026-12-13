@@ -2,9 +2,9 @@
 
 种子 12345，生成：tests/run_tests.gd test_baton_always
 
-- 发电机最终等级：3（Lv3 时间：106.5 分钟）
+- 发电机最终等级：3（Lv3 时间：48.2 分钟）
 - 是否到达结局：是
-- 结束时基地电池 1，背包电池 4
-- 做过的配方：["axe", "backpack", "baton", "crowbar", "hazmat", "pipe", "riot_vest", "shotgun", "team_lv2"]
+- 结束时基地电池 0，背包电池 5
+- 做过的配方：["axe", "backpack", "baton", "crowbar", "hazmat", "pipe", "riot_vest", "team_lv2"]
 - weapons.json 里电击棍每击耗电池：0
 - 结论：Lv3 仍然能造
