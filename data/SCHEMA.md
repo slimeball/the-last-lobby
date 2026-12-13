@@ -103,8 +103,8 @@
 - `safe_room_teleport`：false = 安全屋只回血，不能传送回大厅。
 - `caches` {per_floor, search_seconds, loot_table[]}：每层在走廊格上放 per_floor 个散点（种类 box / body / cabinet），位置、种类、物资由 expedition.world_seed + 楼层 id 决定，生成后存进 expedition.caches[floor]（含 opened、pile）。`caches.pickup` = "auto_overflow_on_ground"：搜完直接进背包，放不下的留在散点的 pile 里，之后可以捡。
 - `on_starve_wipe` {lose_backpack, all_members_die, hero_hp, keep_key_items}：补给耗尽、在走路扣血时主角倒下才用这条；战斗里倒下仍用 on_team_wipe。
-- 结算点：大厅（走进大厅那块的任意一格自动结算）+ bank_rooms() 里的已清空楼梯 / 电梯中心格（当前规则）（站在上面点“在这里结算”，或“返回”走到时自动结算）。
-- `home_points` ["f1_lobby", "cleared_elevator"]：策划补充的回家点。代码只在 Expedition.BANK_FROM_CONFIG = true 时读它；现在是 false，结算点仍是大厅 + 已清空的楼梯 / 电梯（bank_rooms()）。
+- 结算点：大厅（走进大厅那块的任意一格自动结算）+ bank_rooms() 里的已清空电梯中心格（站在上面点“在这里结算”，或“返回”走到时自动结算）。
+- `home_points` ["f1_lobby", "cleared_elevator"]：结算点（回家点），bank_rooms() 总是读它。写法同 expedition_start.entries：房间 id、"cleared_elevator"、"stair_or_elevator_room_cleared" / "cleared_stairs_or_elevator"。只算大厅就写 ["f1_lobby"]；没写时只有大厅算。楼梯现在不算结算点。
 - `floor_change_tiles` 1：上下楼是一步相邻，算 1 格。`start_reveal_radius` 2：出发点周围一开始点亮的半径（出发时按 reveal_radius 点亮，数值相同）。
 - `expedition_start.entries` 里的 "cleared_elevator"：已清空、带 exit_to、id 含 elevator 的房间可以作出发点。
 - 存档新增 expedition 字段：pos [x,y]、fog、caches、tiles（本趟走过的格数）、walk {path:[[floor,x,y]...], t, dur, then, home}、resume（被战斗打断的行进）、world_seed、stats（trips / trips_returned / trips_wiped / trips_starved / trips_out_of_supply / member_deaths / home_food_sum / home_food_min / home_water_sum / home_water_min）、trip_starved；房间状态新增 defeated（敌人已打完、还没搜索）。

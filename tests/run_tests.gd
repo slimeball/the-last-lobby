@@ -1821,9 +1821,55 @@ func test_stage3_rules() -> void:
 	check(is_equal_approx(f2_before - GS.res("food"), lobby_cost), "出发点：补给花费应与从大厅出发相同（%s vs %s）" % [f2_before - GS.res("food"), lobby_cost])
 	roundtrip_check("从 2 楼出发后")
 	check(str(GS.expedition["plan"]["start"]) == "f2_elevator" and str(GS.expedition["floor"]) == "f2", "出发点：存档往返后 plan.start / floor 应保留")
-	# 当前结算规则：已清空的楼梯 / 电梯都算结算点
-	check(EX.at_bank_point() and EX.return_cost()["tiles"] == 0, "出发点：站在出发的电梯时回程为 0 格")
-	check(EX.bank_rooms().has("f2_stairs"), "结算点：当前规则下已清空的楼梯也算结算点")
+	# 结算点按 world_map.home_points：大厅 + 已清空的货运电梯；楼梯不算
+	check(EX.at_bank_point() and EX.return_cost()["tiles"] == 0, "结算点：站在已清空的电梯时回程为 0 格")
+	check(EX.can_bank(), "结算点：已清空的电梯可以结算")
+	var br: Array = EX.bank_rooms()
+	check(br.has(EX.lobby_id()) and br.has("f2_elevator") and not br.has("f2_stairs") and not br.has("f1_stairs"), "结算点：应为大厅 + 电梯、没有楼梯：%s" % str(br))
+	# 站在已清空的楼梯中心格：不能结算，“返回”要继续走到电梯或大厅
+	var sc: Vector2i = EX.room_center("f2_stairs")
+	GS.expedition["pos"] = [sc.x, sc.y]
+	GS.expedition["room"] = "f2_stairs"
+	GS.expedition["floor"] = "f2"
+	check(not EX.at_bank_point() and not EX.can_bank(), "结算点：楼梯不能结算")
+	check(int(EX.return_cost()["tiles"]) > 0, "结算点：在楼梯上回程格数应大于 0")
+	check(not EX.path_home().is_empty(), "结算点：脚本玩家在楼梯上也应有回家路线")
+	var bag_before: int = EX.backpack().size()
+	check(EX.retreat() and EX.active(), "结算点：在楼梯点返回应开始走路而不是结算（背包 %d 格）" % bag_before)
+	var g2 := 0
+	while EX.active() and g2 < 2000:
+		if EX.in_combat():
+			var best := ""
+			for w in EX.hero_weapons():
+				if EX.can_attack(w):
+					best = w
+					break
+			if best != "":
+				EX.attack(best)
+		CLOCK.step(0.5)
+		g2 += 1
+	check(not EX.active(), "结算点：从楼梯返回最后应走到电梯或大厅结算")
+	# 只算大厅（用户可能改的数据）：只改内存里的 home_points，不改文件
+	GS.key_items["card_red"] = 1
+	GS.generator["level"] = 2
+	var wmc: Dictionary = DB.tables["config"]["world_map"]
+	var saved_hp = wmc.get("home_points")
+	wmc["home_points"] = [EX.lobby_id()]
+	check(EX.bank_rooms() == [EX.lobby_id()], "只算大厅：bank_rooms 应只有大厅：%s" % str(EX.bank_rooms()))
+	EX.set_plan_start("f2_elevator")
+	EX.set_plan_members(1)
+	EX.set_plan_supply("food", 6)
+	EX.set_plan_supply("water", 6)
+	check(EX.depart("f1") and str(GS.expedition["room"]) == "f2_elevator", "只算大厅：仍可从电梯出发（出发点另由 expedition_start 决定）")
+	check(not EX.at_bank_point() and not EX.can_bank(), "只算大厅：电梯不能结算")
+	var lp: Array = EX.return_route()
+	check(not lp.is_empty() and str(lp[lp.size() - 1][0]) == "f1", "只算大厅：回程终点应在一楼大厅")
+	check(EX.path_home().size() > 0 and str(EX.path_home()[EX.path_home().size() - 1]) == EX.lobby_id(), "只算大厅：脚本玩家回家路线终点是大厅")
+	if saved_hp == null:
+		wmc.erase("home_points")
+	else:
+		wmc["home_points"] = saved_hp
+	check(EX.bank_rooms().has("f2_elevator"), "只算大厅：恢复数据后电梯又能结算")
 	EX.go_home("测试")
 	GS.expedition["plan"]["start"] = "b1_elevator"
 	check(EX.plan_start() == EX.lobby_id(), "出发点：选择失效（没清空）时退回大厅")

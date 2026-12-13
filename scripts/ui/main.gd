@@ -713,9 +713,6 @@ func _build_map_grid() -> Control:
 				"补给够" if bool(c["ok"]) else "补给不够！"]
 			l.add_theme_color_override("font_color", C_ACCENT if bool(c["ok"]) else C_WARN))
 		side.add_child(rc)
-		var have := _label("", C_TEXT, FS, true)
-		_upd(have, func(l): l.text = "背包：食物 %s，净水 %s" % [GameState._fmt(Expedition.bag("food")), GameState._fmt(Expedition.bag("water"))])
-		side.add_child(have)
 	side.add_child(_legend(mv))
 	if Expedition.active():
 		side.add_child(_label("日志", C_ACCENT))

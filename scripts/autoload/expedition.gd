@@ -179,29 +179,15 @@ func lobby_id() -> String:
 	return str(DataDB.map("f1").get("entry", ""))
 
 
-## 可选的出发房间：config.expedition_start.entries 里写房间 id 的直接算；
-## "stair_or_elevator_room_cleared" = 所有已清空、带 exit_to 的房间。没有配置时只能从大厅出发。
+## 可选的出发房间：config.expedition_start.entries（写法见 resolve_points）。大厅永远可选。
 func start_options() -> Array:
 	var out := [lobby_id()]
 	var es = DataDB.cfg("expedition_start", {"entries": []})
 	if not (es is Dictionary):
 		return out
-	for e in es.get("entries", []):
-		var token := str(e)
-		if token == "cleared_elevator":
-			for f in STAGE_FLOORS:
-				for r in DataDB.map(f).get("rooms", []):
-					var id := str(r["id"])
-					if r.has("exit_to") and "elevator" in id and not bool(r.get("base", false)) and room_state(id)["cleared"] and floor_reachable(f) and not out.has(id):
-						out.append(id)
-		elif token == "stair_or_elevator_room_cleared":
-			for f in STAGE_FLOORS:
-				for r in DataDB.map(f).get("rooms", []):
-					var id := str(r["id"])
-					if r.has("exit_to") and not bool(r.get("base", false)) and room_state(id)["cleared"] and floor_reachable(f) and not out.has(id):
-						out.append(id)
-		elif not DataDB.room_floor(token) == "" and not out.has(token) and room_state(token)["cleared"]:
-			out.append(token)
+	for id in resolve_points(es.get("entries", [])):
+		if not out.has(id):
+			out.append(id)
 	return out
 
 
@@ -778,7 +764,7 @@ func path_home() -> Array:
 	var start := str(ex().get("room", ""))
 	var best := []
 	var found := false
-	# 回家点按当前结算规则（bank_rooms），不按出发点
+	# 回家点按 world_map.home_points（bank_rooms），不按出发点
 	for id in bank_rooms():
 		if str(id) == start:
 			return []
@@ -1536,40 +1522,36 @@ func cost_for_tiles(n: int) -> Dictionary:
 	return out
 
 
-## 回程：走到最近的结算点（大厅，或可作为出发点的已清空楼梯 / 电梯中心格）的最短路径
-## 结算点（回家点）房间：只在这里读一次配置。
-## world_map.home_points 没写时沿用当前规则：大厅 + 已清空的楼梯 / 电梯（= start_options()）。
-## 以后要改成别的组合，只改这一处读到的数据：
-##   "cleared_stairs_or_elevator" = 已清空的楼梯和电梯；"cleared_elevator" = 只算已清空的电梯；具体房间 id 也可以。
-## 注意：config 现在写的是 ["f1_lobby", "cleared_elevator"]（楼梯不算），但用户尚未确认改规则，
-## 所以 BANK_FROM_CONFIG 暂为 false，仍按当前规则。
-const BANK_FROM_CONFIG := false
-
-
+## 结算点（回家点）房间：只读 config.world_map.home_points（design §6.2 补充）。
+## 改规则只改数据，例如只算大厅：["f1_lobby"]。可用的写法同 expedition_start.entries：
+##   房间 id；"cleared_elevator" = 已清空的电梯；"stair_or_elevator_room_cleared" / "cleared_stairs_or_elevator" = 已清空的楼梯和电梯。
+## 没写 home_points 时只有大厅算。
 func bank_rooms() -> Array:
-	var hp = wm_cfg().get("home_points", null)
-	if not BANK_FROM_CONFIG or not (hp is Array):
-		# 当前规则：大厅 + 已清空的楼梯 / 电梯（不受 expedition_start 改动影响）
-		var keep := [lobby_id()]
-		for f in STAGE_FLOORS:
-			for r in DataDB.map(f).get("rooms", []):
-				var id := str(r["id"])
-				if r.has("exit_to") and not bool(r.get("base", false)) and room_state(id)["cleared"] and floor_reachable(f) and not keep.has(id):
-					keep.append(id)
-		return keep
+	var hp = wm_cfg().get("home_points", [lobby_id()])
+	if not (hp is Array):
+		hp = [lobby_id()]
+	return resolve_points(hp)
+
+
+## 把 expedition_start.entries / world_map.home_points 的写法换成房间 id 列表（大厅永远可用作出发点，回家点必须写上）
+func resolve_points(tokens: Array) -> Array:
 	var out := []
-	for e in hp:
+	for e in tokens:
 		var token := str(e)
-		if token == "cleared_stairs_or_elevator" or token == "cleared_elevator":
+		var stairs_too := token == "stair_or_elevator_room_cleared" or token == "cleared_stairs_or_elevator"
+		if token == "cleared_elevator" or stairs_too:
 			for f in STAGE_FLOORS:
 				for r in DataDB.map(f).get("rooms", []):
 					var id := str(r["id"])
-					if r.has("exit_to") and not bool(r.get("base", false)) and room_state(id)["cleared"] and floor_reachable(f) and not out.has(id):
-						if token == "cleared_elevator" and not ("elevator" in id):
-							continue
+					if not r.has("exit_to") or bool(r.get("base", false)) or out.has(id):
+						continue
+					if not stairs_too and not ("elevator" in id):
+						continue
+					if room_state(id)["cleared"] and floor_reachable(f):
 						out.append(id)
 		elif DataDB.room_floor(token) != "" and not out.has(token):
-			out.append(token)
+			if token == lobby_id() or bool(room(token).get("base", false)) or room_state(token)["cleared"]:
+				out.append(token)
 	return out
 
 
