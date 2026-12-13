@@ -460,9 +460,10 @@ func _rebuild_explore() -> void:
 	p.add_child(hp_l)
 	if not Expedition.active():
 		_build_prepare(p)
+		p.add_child(_build_map_grid())
 	else:
+		p.add_child(_build_map_grid())   # 探险中地图放最上面
 		_build_room(p)
-	p.add_child(_build_map_grid())
 	if not GameState.lore_fragments.is_empty():
 		p.add_child(_label("剧情碎片 %d / %d（全文见“档案”页）" % [GameState.lore_fragments.size(), DataDB.lore_count()], C_DIM))
 

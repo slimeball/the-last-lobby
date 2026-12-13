@@ -6,6 +6,7 @@ extends "res://tests/run_tests.gd"
 ##   shot_combat                           第一次进入战斗
 ##   shot_explore_room                     探险中的房间（第一次战斗结束后）
 ##   shot_start                            出发点选择（楼梯间已清空之后，准备页）
+##   shot_map_f1_early                     第一次出发走了两格：一楼地图大部分还是迷雾
 ##   shot_f2 / shot_b1                     第一次进入 2 楼 / 地下室
 ##   shot_lore                             档案页（后期：b1 清空之后）
 ##   shot_ending                           结局面板
@@ -68,6 +69,8 @@ func _simulate() -> void:
 		_begin([["explore_prepare", "explore"]])
 	elif not done.has("combat") and ex.in_combat():
 		_begin([["combat", "explore"]])
+	elif not done.has("map_f1_early") and ex.active() and str(gs.expedition.get("floor", "")) == "f1" and int(gs.expedition.get("tiles", 0)) >= 2 and not ex.in_combat():
+		_begin([["map_f1_early", "explore"]])
 	elif not done.has("explore_room") and combat_done and ex.active() and not ex.in_combat() and not ex.busy():
 		_begin([["explore_room", "explore"]])
 	elif not done.has("start") and not ex.active() and ex.start_options().size() > 1:
@@ -129,7 +132,7 @@ func _shot(n: String) -> void:
 
 
 func _finish() -> void:
-	for n in ["lobby", "survivors", "explore_prepare", "combat", "explore_room", "start", "f2", "b1", "lore", "ending"]:
+	for n in ["lobby", "survivors", "explore_prepare", "map_f1_early", "combat", "explore_room", "start", "f2", "b1", "lore", "ending"]:
 		if not done.has(n):
 			print("MISSING ", n)
 	print("PLAYTHROUGH SHOTS DONE t=%.1f" % t)

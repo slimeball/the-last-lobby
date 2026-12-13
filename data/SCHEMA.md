@@ -91,3 +91,19 @@
 - config.ending.requires = ["boss_subject_zero_dead", "radio_repaired"]。首领死亡只设 boss_<敌人 id>_dead（精确匹配，不做后缀匹配）。
 - 旧存档迁移：radio_fixed → radio_repaired；boss_zero_dead → boss_subject_zero_dead；ending_room_cleared → boss_subject_zero_dead。
 - config.pacing.b1_min_minutes = 9（测试从数据读取）。
+
+
+## 阶段 5：大地图（design §6.2，config.world_map）
+- `world_map.size` [W,H]、`room_block`、`corridor_width`：地图由 maps/*.json 的 rooms[].pos 自动生成。房间 (cx,cy) 占 x = cx×(block+corridor) … +block-1（y 同理），中心格 = 房间节点；网格上相邻的房间之间是一格宽的走廊（在两块之间的中线上）。没有新的地图数据文件。
+- `reveal_radius`：队伍周围切比雪夫半径内的格子永久点亮（存档 expedition.fog[floor]，W×H 的 "0/1" 字符串）。
+- `tile_seconds`：每走一格的模拟时间（替代 team.move_seconds；受暂停 / 倍速影响）。
+- `tiles_per_supply_step`：每走这么多格扣一次 team.move_cost（按队伍人数取 small / large）。
+- `no_supply_damage_per_supply_step`：补给不够时那一次全员扣的 HP（替代 team.no_supply_damage_per_move）。
+- `show_return_cost`：界面一直显示回程格数和消耗（不够时红字）。
+- `safe_room_teleport`：false = 安全屋只回血，不能传送回大厅。
+- `caches` {per_floor, search_seconds, loot_table[]}：每层在走廊格上放 per_floor 个散点（种类 box / body / cabinet），位置、种类、物资由 expedition.world_seed + 楼层 id 决定，生成后存进 expedition.caches[floor]（含 opened、pile）。
+- `on_starve_wipe` {lose_backpack, all_members_die, hero_hp, keep_key_items}：补给耗尽、在走路扣血时主角倒下才用这条；战斗里倒下仍用 on_team_wipe。
+- 结算点：大厅（走进大厅那块的任意一格自动结算）+ start_options() 里的已清空楼梯 / 电梯中心格（站在上面点“在这里结算”，或“返回”走到时自动结算）。
+- 存档新增 expedition 字段：pos [x,y]、fog、caches、tiles（本趟走过的格数）、walk {path:[[floor,x,y]...], t, dur, then, home}、resume（被战斗打断的行进）、world_seed、stats（trips / trips_returned / trips_wiped / trips_starved / trips_out_of_supply / member_deaths）、trip_starved；房间状态新增 defeated（敌人已打完、还没搜索）。
+- 旧存档（没有 fog 字段）：走过的房间中心周围点亮，当前队伍放在当前房间中心格，旧的 walk {to} 转成走向该房间中心的格子路径，散点按种子补生成。
+- `config.objectives`、`time_controls` 见阶段 4。
