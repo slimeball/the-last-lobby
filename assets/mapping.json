@@ -1,718 +1,728 @@
 {
- "resource/scrap": {
-  "name_zh": "废料",
-  "path": "res://assets/icons/resources/scrap.png"
- },
- "resource/food": {
-  "name_zh": "食物",
-  "path": "res://assets/icons/resources/food.png"
- },
- "resource/water": {
-  "name_zh": "净水",
-  "path": "res://assets/icons/resources/water.png"
- },
- "resource/parts": {
-  "name_zh": "零件",
-  "path": "res://assets/icons/resources/parts.png"
- },
- "resource/chem": {
-  "name_zh": "化学试剂",
-  "path": "res://assets/icons/resources/chem.png"
- },
- "resource/meds": {
-  "name_zh": "药品",
-  "path": "res://assets/icons/resources/meds.png"
- },
- "resource/ammo": {
-  "name_zh": "弹药",
-  "path": "res://assets/icons/resources/ammo.png"
- },
- "resource/battery": {
-  "name_zh": "电池",
-  "path": "res://assets/icons/resources/battery.png"
- },
- "resource/key_items": {
-  "name_zh": "关键道具",
-  "path": "res://assets/icons/resources/key_items.png",
-  "note": "generic 关键道具 icon; no data id"
- },
- "building/bed": {
-  "name_zh": "床位",
-  "path": "res://assets/icons/buildings/bed.png"
- },
- "building/locker": {
-  "name_zh": "储物柜",
-  "path": "res://assets/icons/buildings/locker.png"
- },
- "building/stove": {
-  "name_zh": "简易灶台",
-  "path": "res://assets/icons/buildings/stove.png"
- },
- "building/purifier": {
-  "name_zh": "净水器",
-  "path": "res://assets/icons/buildings/purifier.png"
- },
- "building/workbench": {
-  "name_zh": "工作台",
-  "path": "res://assets/icons/buildings/workbench.png"
- },
- "building/clinic": {
-  "name_zh": "医务角",
-  "path": "res://assets/icons/buildings/clinic.png"
- },
- "building/barricade": {
-  "name_zh": "路障",
-  "path": "res://assets/icons/buildings/barricade.png"
- },
- "building/weapon_rack": {
-  "name_zh": "武器架",
-  "path": "res://assets/icons/buildings/weapon_rack.png"
- },
- "building/generator": {
-  "name_zh": "应急发电机",
-  "path": "res://assets/icons/buildings/generator.png",
-  "note": "no data id (generator.json has no id field); kept as generator"
- },
- "job/scavenger": {
-  "name_zh": "拾荒者",
-  "path": "res://assets/icons/jobs/scavenger.png"
- },
- "job/cook": {
-  "name_zh": "厨师",
-  "path": "res://assets/icons/jobs/cook.png"
- },
- "job/purifier": {
-  "name_zh": "净水员",
-  "path": "res://assets/icons/jobs/purifier.png"
- },
- "job/mechanic": {
-  "name_zh": "技工",
-  "path": "res://assets/icons/jobs/mechanic.png"
- },
- "job/medic": {
-  "name_zh": "医护",
-  "path": "res://assets/icons/jobs/medic.png"
- },
- "job/guard": {
-  "name_zh": "守卫",
-  "path": "res://assets/icons/jobs/guard.png"
- },
- "job/gardener": {
-  "name_zh": "园丁",
-  "path": "res://assets/icons/jobs/gardener.png"
- },
- "job/researcher": {
-  "name_zh": "研究员",
-  "path": "res://assets/icons/jobs/researcher.png"
- },
- "weapon/fist": {
-  "name_zh": "拳头",
-  "path": "res://assets/icons/weapons/fist.png"
- },
- "weapon/pipe": {
-  "name_zh": "钢管",
-  "path": "res://assets/icons/weapons/pipe.png"
- },
- "weapon/axe": {
-  "name_zh": "消防斧",
-  "path": "res://assets/icons/weapons/axe.png"
- },
- "weapon/baton": {
-  "name_zh": "电击棍",
-  "path": "res://assets/icons/weapons/baton.png"
- },
- "weapon/pistol": {
-  "name_zh": "手枪",
-  "path": "res://assets/icons/weapons/pistol.png"
- },
- "weapon/shotgun": {
-  "name_zh": "霰弹枪",
-  "path": "res://assets/icons/weapons/shotgun.png"
- },
- "armor/clothes": {
-  "name_zh": "便服",
-  "path": "res://assets/icons/armors/clothes.png"
- },
- "armor/labcoat": {
-  "name_zh": "实验服",
-  "path": "res://assets/icons/armors/labcoat.png"
- },
- "armor/riot_vest": {
-  "name_zh": "防暴背心",
-  "path": "res://assets/icons/armors/riot_vest.png"
- },
- "armor/hazmat": {
-  "name_zh": "生化防护服",
-  "path": "res://assets/icons/armors/hazmat.png"
- },
- "enemy/wanderer": {
-  "name_zh": "游荡者",
-  "path": "res://assets/icons/enemies/wanderer.png"
- },
- "enemy/rats": {
-  "name_zh": "变异鼠群",
-  "path": "res://assets/icons/enemies/rats.png"
- },
- "enemy/crawler": {
-  "name_zh": "爬行者",
-  "path": "res://assets/icons/enemies/crawler.png"
- },
- "enemy/bloater": {
-  "name_zh": "臃肿者",
-  "path": "res://assets/icons/enemies/bloater.png"
- },
- "enemy/researcher_z": {
-  "name_zh": "研究员丧尸",
-  "path": "res://assets/icons/enemies/researcher_z.png"
- },
- "enemy/howler": {
-  "name_zh": "嚎叫者",
-  "path": "res://assets/icons/enemies/howler.png"
- },
- "enemy/spitter": {
-  "name_zh": "酸液喷吐者",
-  "path": "res://assets/icons/enemies/spitter.png"
- },
- "enemy/director": {
-  "name_zh": "德克主任",
-  "path": "res://assets/icons/enemies/director.png"
- },
- "enemy/heavy_guard": {
-  "name_zh": "重装保安",
-  "path": "res://assets/icons/enemies/heavy_guard.png"
- },
- "enemy/licker": {
-  "name_zh": "舔食者",
-  "path": "res://assets/icons/enemies/licker.png"
- },
- "enemy/freezer": {
-  "name_zh": "冷库怪",
-  "path": "res://assets/icons/enemies/freezer.png"
- },
- "enemy/subject_zero": {
-  "name_zh": "零号实验体",
-  "path": "res://assets/icons/enemies/subject_zero.png"
- },
- "item/crowbar": {
-  "name_zh": "撬棍",
-  "path": "res://assets/icons/items/crowbar.png",
-  "note": "also a resource id in resources.json (key_item)"
- },
- "item/card_blue": {
-  "name_zh": "蓝色门禁卡",
-  "path": "res://assets/icons/items/card_blue.png",
-  "note": "also a resource id in resources.json (key_item)"
- },
- "item/card_red": {
-  "name_zh": "红色门禁卡",
-  "path": "res://assets/icons/items/card_red.png",
-  "note": "also a resource id in resources.json (key_item)"
- },
- "item/radio_part": {
-  "name_zh": "无线电零件",
-  "path": "res://assets/icons/items/radio_part.png",
-  "note": "also a resource id in resources.json (key_item)"
- },
- "item/radio": {
-  "name_zh": "无线电",
-  "path": "res://assets/icons/items/radio.png",
-  "note": "no table id; appears only as the \"radio\" string in generator.json levels[2].unlocks"
- },
- "map/unknown": {
-  "name_zh": "未知房间",
-  "path": "res://assets/icons/map/unknown.png"
- },
- "map/cleared": {
-  "name_zh": "已清空",
-  "path": "res://assets/icons/map/cleared.png"
- },
- "map/fortified": {
-  "name_zh": "已设防",
-  "path": "res://assets/icons/map/fortified.png"
- },
- "map/locked": {
-  "name_zh": "上锁",
-  "path": "res://assets/icons/map/locked.png"
- },
- "map/boss": {
-  "name_zh": "首领",
-  "path": "res://assets/icons/map/boss.png"
- },
- "map/safe_room": {
-  "name_zh": "安全屋",
-  "path": "res://assets/icons/map/safe_room.png"
- },
- "map/base": {
-  "name_zh": "基地（大厅）",
-  "path": "res://assets/icons/map/base.png"
- },
- "music/boss_battle": {
-  "name_zh": "首领战",
-  "path": "res://assets/audio/music/boss_battle.ogg"
- },
- "music/ending_hopeful": {
-  "name_zh": "结局",
-  "path": "res://assets/audio/music/ending_hopeful.ogg"
- },
- "music/exploration": {
-  "name_zh": "探险",
-  "path": "res://assets/audio/music/exploration.ogg"
- },
- "music/lobby_ambient": {
-  "name_zh": "大厅环境",
-  "path": "res://assets/audio/music/lobby_ambient.ogg"
- },
- "sfx/ui_click": {
-  "name_zh": "按钮点击",
-  "path": "res://assets/audio/sfx/ui_click.ogg"
- },
- "sfx/ui_error": {
-  "name_zh": "操作失败/不可用 (extra)",
-  "path": "res://assets/audio/sfx/ui_error.ogg"
- },
- "sfx/generator_start": {
-  "name_zh": "发电机启动",
-  "path": "res://assets/audio/sfx/generator_start.ogg"
- },
- "sfx/generator_stop": {
-  "name_zh": "发电机熄灭",
-  "path": "res://assets/audio/sfx/generator_stop.ogg"
- },
- "sfx/refuel": {
-  "name_zh": "补充燃料",
-  "path": "res://assets/audio/sfx/refuel.ogg"
- },
- "sfx/survivor_arrive": {
-  "name_zh": "幸存者到来",
-  "path": "res://assets/audio/sfx/survivor_arrive.ogg"
- },
- "sfx/hit_taken": {
-  "name_zh": "受击",
-  "path": "res://assets/audio/sfx/hit_taken.ogg"
- },
- "sfx/weapon_fist": {
-  "name_zh": "拳头攻击",
-  "path": "res://assets/audio/sfx/weapon_fist.ogg"
- },
- "sfx/weapon_pipe": {
-  "name_zh": "钢管攻击",
-  "path": "res://assets/audio/sfx/weapon_pipe.ogg"
- },
- "sfx/weapon_axe": {
-  "name_zh": "消防斧攻击",
-  "path": "res://assets/audio/sfx/weapon_axe.ogg"
- },
- "sfx/weapon_baton": {
-  "name_zh": "电击棍攻击",
-  "path": "res://assets/audio/sfx/weapon_baton.ogg"
- },
- "sfx/weapon_pistol": {
-  "name_zh": "手枪攻击",
-  "path": "res://assets/audio/sfx/weapon_pistol.ogg"
- },
- "sfx/weapon_shotgun": {
-  "name_zh": "霰弹枪攻击",
-  "path": "res://assets/audio/sfx/weapon_shotgun.ogg"
- },
- "sfx/enemy_death": {
-  "name_zh": "敌人死亡",
-  "path": "res://assets/audio/sfx/enemy_death.ogg"
- },
- "sfx/keycard_swipe": {
-  "name_zh": "门禁刷卡",
-  "path": "res://assets/audio/sfx/keycard_swipe.ogg"
- },
- "sfx/alarm": {
-  "name_zh": "警报",
-  "path": "res://assets/audio/sfx/alarm.ogg"
- },
- "sfx/radio_static": {
-  "name_zh": "无线电杂音",
-  "path": "res://assets/audio/sfx/radio_static.ogg"
- },
- "sfx/victory_jingle": {
-  "name_zh": "胜利/首领击败 (extra)",
-  "path": "res://assets/audio/sfx/victory_jingle.ogg"
- },
- "ui/bar_bg": {
-  "name_zh": "bar_bg",
-  "path": "res://assets/ui/bar_bg.png"
- },
- "ui/bar_fill_cyan": {
-  "name_zh": "bar_fill_cyan",
-  "path": "res://assets/ui/bar_fill_cyan.png"
- },
- "ui/bar_fill_green": {
-  "name_zh": "bar_fill_green",
-  "path": "res://assets/ui/bar_fill_green.png"
- },
- "ui/bar_fill_red": {
-  "name_zh": "bar_fill_red",
-  "path": "res://assets/ui/bar_fill_red.png"
- },
- "ui/button_danger": {
-  "name_zh": "button_danger",
-  "path": "res://assets/ui/button_danger.png"
- },
- "ui/button_disabled": {
-  "name_zh": "button_disabled",
-  "path": "res://assets/ui/button_disabled.png"
- },
- "ui/button_hover": {
-  "name_zh": "button_hover",
-  "path": "res://assets/ui/button_hover.png"
- },
- "ui/button_normal": {
-  "name_zh": "button_normal",
-  "path": "res://assets/ui/button_normal.png"
- },
- "ui/button_pressed": {
-  "name_zh": "button_pressed",
-  "path": "res://assets/ui/button_pressed.png"
- },
- "ui/divider": {
-  "name_zh": "divider",
-  "path": "res://assets/ui/divider.png"
- },
- "ui/input": {
-  "name_zh": "input",
-  "path": "res://assets/ui/input.png"
- },
- "ui/panel": {
-  "name_zh": "panel",
-  "path": "res://assets/ui/panel.png"
- },
- "ui/panel_double": {
-  "name_zh": "panel_double",
-  "path": "res://assets/ui/panel_double.png"
- },
- "ui/pip_off": {
-  "name_zh": "pip_off",
-  "path": "res://assets/ui/pip_off.png"
- },
- "ui/pip_on": {
-  "name_zh": "pip_on",
-  "path": "res://assets/ui/pip_on.png"
- },
- "font/main": {
-  "name_zh": "标题+正文像素字体 (Fusion Pixel 12px, 简体)",
-  "path": "res://assets/fonts/fusion-pixel-12px-proportional-zh_hans.ttf"
- },
- "craft/backpack": {
-  "name_zh": "战术背包",
-  "path": "res://assets/icons/craft/backpack.png"
- },
- "craft/team_lv2": {
-  "name_zh": "队员武装 Lv2",
-  "path": "res://assets/icons/craft/team_lv2.png"
- },
- "craft/team_lv3": {
-  "name_zh": "队员武装 Lv3",
-  "path": "res://assets/icons/craft/team_lv3.png"
- },
- "music/boss_battle_alt": {
-  "name_zh": "首领战（备用）",
-  "path": "res://assets/audio/music/alt/boss_battle_urgent_srg774.ogg",
-  "note": "previous boss track (Urgent, SRG774, CC0), kept as alternate"
- },
- "ui/pause": {
-  "name_zh": "暂停",
-  "path": "res://assets/icons/ui_controls/pause.png",
-  "note": "32x32"
- },
- "ui/pause_16": {
-  "name_zh": "暂停 (16x16)",
-  "path": "res://assets/icons/ui_controls/pause_16.png",
-  "note": "16x16, drawn natively"
- },
- "ui/play": {
-  "name_zh": "继续/播放",
-  "path": "res://assets/icons/ui_controls/play.png",
-  "note": "32x32"
- },
- "ui/play_16": {
-  "name_zh": "继续/播放 (16x16)",
-  "path": "res://assets/icons/ui_controls/play_16.png",
-  "note": "16x16, drawn natively"
- },
- "ui/speed_1x": {
-  "name_zh": "速度 1x",
-  "path": "res://assets/icons/ui_controls/speed_1x.png",
-  "note": "32x32"
- },
- "ui/speed_1x_16": {
-  "name_zh": "速度 1x (16x16)",
-  "path": "res://assets/icons/ui_controls/speed_1x_16.png",
-  "note": "16x16, drawn natively"
- },
- "ui/speed_2x": {
-  "name_zh": "速度 2x",
-  "path": "res://assets/icons/ui_controls/speed_2x.png",
-  "note": "32x32"
- },
- "ui/speed_2x_16": {
-  "name_zh": "速度 2x (16x16)",
-  "path": "res://assets/icons/ui_controls/speed_2x_16.png",
-  "note": "16x16, drawn natively"
- },
- "ui/speed_5x": {
-  "name_zh": "速度 5x",
-  "path": "res://assets/icons/ui_controls/speed_5x.png",
-  "note": "32x32"
- },
- "ui/speed_5x_16": {
-  "name_zh": "速度 5x (16x16)",
-  "path": "res://assets/icons/ui_controls/speed_5x_16.png",
-  "note": "16x16, drawn natively"
- },
- "ui/speed_10x": {
-  "name_zh": "速度 10x",
-  "path": "res://assets/icons/ui_controls/speed_10x.png",
-  "note": "32x32"
- },
- "ui/speed_10x_16": {
-  "name_zh": "速度 10x (16x16)",
-  "path": "res://assets/icons/ui_controls/speed_10x_16.png",
-  "note": "16x16, drawn natively"
- },
- "tile/floor_a": {
-  "name_zh": "房间地面 A",
-  "path": "res://assets/tiles/map/floor_a.png",
-  "note": "atlas index 0"
- },
- "tile/floor_b": {
-  "name_zh": "房间地面 B",
-  "path": "res://assets/tiles/map/floor_b.png",
-  "note": "atlas index 1"
- },
- "tile/floor_c": {
-  "name_zh": "房间地面 C（裂纹）",
-  "path": "res://assets/tiles/map/floor_c.png",
-  "note": "atlas index 2"
- },
- "tile/wall": {
-  "name_zh": "墙",
-  "path": "res://assets/tiles/map/wall.png",
-  "note": "atlas index 3"
- },
- "tile/door_open": {
-  "name_zh": "门（开）",
-  "path": "res://assets/tiles/map/door_open.png",
-  "note": "atlas index 4"
- },
- "tile/door_locked_blue": {
-  "name_zh": "上锁门（蓝卡）",
-  "path": "res://assets/tiles/map/door_locked_blue.png",
-  "note": "atlas index 5"
- },
- "tile/door_locked_red": {
-  "name_zh": "上锁门（红卡）",
-  "path": "res://assets/tiles/map/door_locked_red.png",
-  "note": "atlas index 6"
- },
- "tile/stairs_up": {
-  "name_zh": "楼梯（上）",
-  "path": "res://assets/tiles/map/stairs_up.png",
-  "note": "atlas index 7"
- },
- "tile/stairs_down": {
-  "name_zh": "楼梯（下）",
-  "path": "res://assets/tiles/map/stairs_down.png",
-  "note": "atlas index 8"
- },
- "tile/elevator": {
-  "name_zh": "电梯",
-  "path": "res://assets/tiles/map/elevator.png",
-  "note": "atlas index 9"
- },
- "tile/lobby": {
-  "name_zh": "大厅（基地）",
-  "path": "res://assets/tiles/map/lobby.png",
-  "note": "atlas index 10"
- },
- "tile/safe_room": {
-  "name_zh": "安全屋",
-  "path": "res://assets/tiles/map/safe_room.png",
-  "note": "atlas index 11"
- },
- "tile/rubble": {
-  "name_zh": "碎石",
-  "path": "res://assets/tiles/map/rubble.png",
-  "note": "atlas index 12"
- },
- "tile/blocked": {
-  "name_zh": "阻塞通道",
-  "path": "res://assets/tiles/map/blocked.png",
-  "note": "atlas index 13"
- },
- "tile/biohazard_seal": {
-  "name_zh": "生化封条",
-  "path": "res://assets/tiles/map/biohazard_seal.png",
-  "note": "atlas index 14"
- },
- "tile/loot": {
-  "name_zh": "可搜索物",
-  "path": "res://assets/tiles/map/loot.png",
-  "note": "atlas index 15"
- },
- "tile/loot_searched": {
-  "name_zh": "已搜索",
-  "path": "res://assets/tiles/map/loot_searched.png",
-  "note": "atlas index 16"
- },
- "tile/enemy_marker": {
-  "name_zh": "敌人标记",
-  "path": "res://assets/tiles/map/enemy_marker.png",
-  "note": "atlas index 17"
- },
- "tile/boss_marker": {
-  "name_zh": "首领标记",
-  "path": "res://assets/tiles/map/boss_marker.png",
-  "note": "atlas index 18"
- },
- "tile/event_marker": {
-  "name_zh": "事件标记（?）",
-  "path": "res://assets/tiles/map/event_marker.png",
-  "note": "atlas index 19"
- },
- "tile/fog": {
-  "name_zh": "迷雾（完全隐藏）",
-  "path": "res://assets/tiles/map/fog.png",
-  "note": "atlas index 20"
- },
- "tile/fog_edge": {
-  "name_zh": "迷雾边缘（抖动）",
-  "path": "res://assets/tiles/map/fog_edge.png",
-  "note": "atlas index 21"
- },
- "tile/fog_edge_n": {
-  "name_zh": "迷雾边缘 北",
-  "path": "res://assets/tiles/map/fog_edge_n.png",
-  "note": "atlas index 22"
- },
- "tile/fog_edge_s": {
-  "name_zh": "迷雾边缘 南",
-  "path": "res://assets/tiles/map/fog_edge_s.png",
-  "note": "atlas index 23"
- },
- "tile/fog_edge_w": {
-  "name_zh": "迷雾边缘 西",
-  "path": "res://assets/tiles/map/fog_edge_w.png",
-  "note": "atlas index 24"
- },
- "tile/fog_edge_e": {
-  "name_zh": "迷雾边缘 东",
-  "path": "res://assets/tiles/map/fog_edge_e.png",
-  "note": "atlas index 25"
- },
- "tile/explored_dim": {
-  "name_zh": "已探索变暗叠加",
-  "path": "res://assets/tiles/map/explored_dim.png",
-  "note": "atlas index 26"
- },
- "tile/team_marker": {
-  "name_zh": "队伍标记",
-  "path": "res://assets/tiles/map/team_marker.png",
-  "note": "atlas index 27"
- },
- "tile/team_marker_blink": {
-  "name_zh": "队伍标记（闪烁帧）",
-  "path": "res://assets/tiles/map/team_marker_blink.png",
-  "note": "atlas index 28"
- },
- "tile/path_dot": {
-  "name_zh": "路径点",
-  "path": "res://assets/tiles/map/path_dot.png",
-  "note": "atlas index 29"
- },
- "tile/corridor": {
-  "name_zh": "走廊",
-  "path": "res://assets/tiles/map/corridor.png",
-  "note": "atlas index 30"
- },
- "tile/room_floor": {
-  "name_zh": "房间地面",
-  "path": "res://assets/tiles/map/room_floor.png",
-  "note": "atlas index 31"
- },
- "tile/room_floor_b": {
-  "name_zh": "房间地面 B",
-  "path": "res://assets/tiles/map/room_floor_b.png",
-  "note": "atlas index 32"
- },
- "tile/room_floor_c": {
-  "name_zh": "房间地面 C",
-  "path": "res://assets/tiles/map/room_floor_c.png",
-  "note": "atlas index 33"
- },
- "tile/room_unknown": {
-  "name_zh": "未知房间（?）",
-  "path": "res://assets/tiles/map/room_unknown.png",
-  "note": "atlas index 34"
- },
- "tile/cache_box": {
-  "name_zh": "散点：箱子",
-  "path": "res://assets/tiles/map/cache_box.png",
-  "note": "atlas index 35"
- },
- "tile/cache_box_opened": {
-  "name_zh": "散点：箱子（已搜索）",
-  "path": "res://assets/tiles/map/cache_box_opened.png",
-  "note": "atlas index 36"
- },
- "tile/cache_body": {
-  "name_zh": "散点：尸体",
-  "path": "res://assets/tiles/map/cache_body.png",
-  "note": "atlas index 37"
- },
- "tile/cache_body_opened": {
-  "name_zh": "散点：尸体（已搜索）",
-  "path": "res://assets/tiles/map/cache_body_opened.png",
-  "note": "atlas index 38"
- },
- "tile/cache_cabinet": {
-  "name_zh": "散点：柜子",
-  "path": "res://assets/tiles/map/cache_cabinet.png",
-  "note": "atlas index 39"
- },
- "tile/cache_cabinet_opened": {
-  "name_zh": "散点：柜子（已搜索）",
-  "path": "res://assets/tiles/map/cache_cabinet_opened.png",
-  "note": "atlas index 40"
- },
- "tile/exit_stairs": {
-  "name_zh": "出口：楼梯",
-  "path": "res://assets/tiles/map/exit_stairs.png",
-  "note": "atlas index 41"
- },
- "tile/exit_elevator": {
-  "name_zh": "出口：电梯",
-  "path": "res://assets/tiles/map/exit_elevator.png",
-  "note": "atlas index 42"
- },
- "tile/exit_lobby": {
-  "name_zh": "出口：大厅",
-  "path": "res://assets/tiles/map/exit_lobby.png",
-  "note": "atlas index 43"
- },
- "tile/map_tileset": {
-  "name_zh": "地图图块图集",
-  "path": "res://assets/tiles/map/map_tileset.png",
-  "note": "8 columns, see tiles/map/TILESET.md"
- },
- "sfx/footstep": {
-  "name_zh": "脚步（每格）",
-  "path": "res://assets/audio/sfx/footstep.ogg",
-  "note": "synthesized original"
- },
- "sfx/fog_reveal": {
-  "name_zh": "迷雾揭示",
-  "path": "res://assets/audio/sfx/fog_reveal.ogg",
-  "note": "synthesized original"
- },
- "sfx/cache_open": {
-  "name_zh": "打开散点/搜索",
-  "path": "res://assets/audio/sfx/cache_open.ogg",
-  "note": "synthesized original"
- }
+  "resource/scrap": {
+    "name_zh": "废料",
+    "path": "res://assets/icons/resources/scrap.png"
+  },
+  "resource/food": {
+    "name_zh": "食物",
+    "path": "res://assets/icons/resources/food.png"
+  },
+  "resource/water": {
+    "name_zh": "净水",
+    "path": "res://assets/icons/resources/water.png"
+  },
+  "resource/parts": {
+    "name_zh": "零件",
+    "path": "res://assets/icons/resources/parts.png"
+  },
+  "resource/chem": {
+    "name_zh": "化学试剂",
+    "path": "res://assets/icons/resources/chem.png"
+  },
+  "resource/meds": {
+    "name_zh": "药品",
+    "path": "res://assets/icons/resources/meds.png"
+  },
+  "resource/ammo": {
+    "name_zh": "弹药",
+    "path": "res://assets/icons/resources/ammo.png"
+  },
+  "resource/battery": {
+    "name_zh": "电池",
+    "path": "res://assets/icons/resources/battery.png"
+  },
+  "resource/key_items": {
+    "name_zh": "关键道具",
+    "path": "res://assets/icons/resources/key_items.png",
+    "note": "generic 关键道具 icon; no data id"
+  },
+  "building/bed": {
+    "name_zh": "床位",
+    "path": "res://assets/icons/buildings/bed.png"
+  },
+  "building/locker": {
+    "name_zh": "储物柜",
+    "path": "res://assets/icons/buildings/locker.png"
+  },
+  "building/stove": {
+    "name_zh": "简易灶台",
+    "path": "res://assets/icons/buildings/stove.png"
+  },
+  "building/purifier": {
+    "name_zh": "净水器",
+    "path": "res://assets/icons/buildings/purifier.png"
+  },
+  "building/workbench": {
+    "name_zh": "工作台",
+    "path": "res://assets/icons/buildings/workbench.png"
+  },
+  "building/clinic": {
+    "name_zh": "医务角",
+    "path": "res://assets/icons/buildings/clinic.png"
+  },
+  "building/barricade": {
+    "name_zh": "路障",
+    "path": "res://assets/icons/buildings/barricade.png"
+  },
+  "building/weapon_rack": {
+    "name_zh": "武器架",
+    "path": "res://assets/icons/buildings/weapon_rack.png"
+  },
+  "building/generator": {
+    "name_zh": "应急发电机",
+    "path": "res://assets/icons/buildings/generator.png",
+    "note": "no data id (generator.json has no id field); kept as generator"
+  },
+  "job/scavenger": {
+    "name_zh": "拾荒者",
+    "path": "res://assets/icons/jobs/scavenger.png"
+  },
+  "job/cook": {
+    "name_zh": "厨师",
+    "path": "res://assets/icons/jobs/cook.png"
+  },
+  "job/purifier": {
+    "name_zh": "净水员",
+    "path": "res://assets/icons/jobs/purifier.png"
+  },
+  "job/mechanic": {
+    "name_zh": "技工",
+    "path": "res://assets/icons/jobs/mechanic.png"
+  },
+  "job/medic": {
+    "name_zh": "医护",
+    "path": "res://assets/icons/jobs/medic.png"
+  },
+  "job/guard": {
+    "name_zh": "守卫",
+    "path": "res://assets/icons/jobs/guard.png"
+  },
+  "job/gardener": {
+    "name_zh": "园丁",
+    "path": "res://assets/icons/jobs/gardener.png"
+  },
+  "job/researcher": {
+    "name_zh": "研究员",
+    "path": "res://assets/icons/jobs/researcher.png"
+  },
+  "weapon/fist": {
+    "name_zh": "拳头",
+    "path": "res://assets/icons/weapons/fist.png"
+  },
+  "weapon/pipe": {
+    "name_zh": "钢管",
+    "path": "res://assets/icons/weapons/pipe.png"
+  },
+  "weapon/axe": {
+    "name_zh": "消防斧",
+    "path": "res://assets/icons/weapons/axe.png"
+  },
+  "weapon/baton": {
+    "name_zh": "电击棍",
+    "path": "res://assets/icons/weapons/baton.png"
+  },
+  "weapon/pistol": {
+    "name_zh": "手枪",
+    "path": "res://assets/icons/weapons/pistol.png"
+  },
+  "weapon/shotgun": {
+    "name_zh": "霰弹枪",
+    "path": "res://assets/icons/weapons/shotgun.png"
+  },
+  "armor/clothes": {
+    "name_zh": "便服",
+    "path": "res://assets/icons/armors/clothes.png"
+  },
+  "armor/labcoat": {
+    "name_zh": "实验服",
+    "path": "res://assets/icons/armors/labcoat.png"
+  },
+  "armor/riot_vest": {
+    "name_zh": "防暴背心",
+    "path": "res://assets/icons/armors/riot_vest.png"
+  },
+  "armor/hazmat": {
+    "name_zh": "生化防护服",
+    "path": "res://assets/icons/armors/hazmat.png"
+  },
+  "enemy/wanderer": {
+    "name_zh": "游荡者",
+    "path": "res://assets/icons/enemies/wanderer.png"
+  },
+  "enemy/rats": {
+    "name_zh": "变异鼠群",
+    "path": "res://assets/icons/enemies/rats.png"
+  },
+  "enemy/crawler": {
+    "name_zh": "爬行者",
+    "path": "res://assets/icons/enemies/crawler.png"
+  },
+  "enemy/bloater": {
+    "name_zh": "臃肿者",
+    "path": "res://assets/icons/enemies/bloater.png"
+  },
+  "enemy/researcher_z": {
+    "name_zh": "研究员丧尸",
+    "path": "res://assets/icons/enemies/researcher_z.png"
+  },
+  "enemy/howler": {
+    "name_zh": "嚎叫者",
+    "path": "res://assets/icons/enemies/howler.png"
+  },
+  "enemy/spitter": {
+    "name_zh": "酸液喷吐者",
+    "path": "res://assets/icons/enemies/spitter.png"
+  },
+  "enemy/director": {
+    "name_zh": "德克主任",
+    "path": "res://assets/icons/enemies/director.png"
+  },
+  "enemy/heavy_guard": {
+    "name_zh": "重装保安",
+    "path": "res://assets/icons/enemies/heavy_guard.png"
+  },
+  "enemy/licker": {
+    "name_zh": "舔食者",
+    "path": "res://assets/icons/enemies/licker.png"
+  },
+  "enemy/freezer": {
+    "name_zh": "冷库怪",
+    "path": "res://assets/icons/enemies/freezer.png"
+  },
+  "enemy/subject_zero": {
+    "name_zh": "零号实验体",
+    "path": "res://assets/icons/enemies/subject_zero.png"
+  },
+  "item/crowbar": {
+    "name_zh": "撬棍",
+    "path": "res://assets/icons/items/crowbar.png",
+    "note": "also a resource id in resources.json (key_item)"
+  },
+  "item/card_blue": {
+    "name_zh": "蓝色门禁卡",
+    "path": "res://assets/icons/items/card_blue.png",
+    "note": "also a resource id in resources.json (key_item)"
+  },
+  "item/card_red": {
+    "name_zh": "红色门禁卡",
+    "path": "res://assets/icons/items/card_red.png",
+    "note": "also a resource id in resources.json (key_item)"
+  },
+  "item/radio_part": {
+    "name_zh": "无线电零件",
+    "path": "res://assets/icons/items/radio_part.png",
+    "note": "also a resource id in resources.json (key_item)"
+  },
+  "item/radio": {
+    "name_zh": "无线电",
+    "path": "res://assets/icons/items/radio.png",
+    "note": "no table id; appears only as the \"radio\" string in generator.json levels[2].unlocks"
+  },
+  "map/unknown": {
+    "name_zh": "未知房间",
+    "path": "res://assets/icons/map/unknown.png"
+  },
+  "map/cleared": {
+    "name_zh": "已清空",
+    "path": "res://assets/icons/map/cleared.png"
+  },
+  "map/fortified": {
+    "name_zh": "已设防",
+    "path": "res://assets/icons/map/fortified.png"
+  },
+  "map/locked": {
+    "name_zh": "上锁",
+    "path": "res://assets/icons/map/locked.png"
+  },
+  "map/boss": {
+    "name_zh": "首领",
+    "path": "res://assets/icons/map/boss.png"
+  },
+  "map/safe_room": {
+    "name_zh": "安全屋",
+    "path": "res://assets/icons/map/safe_room.png"
+  },
+  "map/base": {
+    "name_zh": "基地（大厅）",
+    "path": "res://assets/icons/map/base.png"
+  },
+  "music/boss_battle": {
+    "name_zh": "首领战",
+    "path": "res://assets/audio/music/boss_battle.ogg"
+  },
+  "music/ending_hopeful": {
+    "name_zh": "结局",
+    "path": "res://assets/audio/music/ending_hopeful.ogg"
+  },
+  "music/exploration": {
+    "name_zh": "探险",
+    "path": "res://assets/audio/music/exploration.ogg"
+  },
+  "music/lobby_ambient": {
+    "name_zh": "大厅环境",
+    "path": "res://assets/audio/music/lobby_ambient.ogg"
+  },
+  "sfx/ui_click": {
+    "name_zh": "按钮点击",
+    "path": "res://assets/audio/sfx/ui_click.ogg"
+  },
+  "sfx/ui_error": {
+    "name_zh": "操作失败/不可用 (extra)",
+    "path": "res://assets/audio/sfx/ui_error.ogg"
+  },
+  "sfx/generator_start": {
+    "name_zh": "发电机启动",
+    "path": "res://assets/audio/sfx/generator_start.ogg"
+  },
+  "sfx/generator_stop": {
+    "name_zh": "发电机熄灭",
+    "path": "res://assets/audio/sfx/generator_stop.ogg"
+  },
+  "sfx/refuel": {
+    "name_zh": "补充燃料",
+    "path": "res://assets/audio/sfx/refuel.ogg"
+  },
+  "sfx/survivor_arrive": {
+    "name_zh": "幸存者到来",
+    "path": "res://assets/audio/sfx/survivor_arrive.ogg"
+  },
+  "sfx/hit_taken": {
+    "name_zh": "受击",
+    "path": "res://assets/audio/sfx/hit_taken.ogg"
+  },
+  "sfx/weapon_fist": {
+    "name_zh": "拳头攻击",
+    "path": "res://assets/audio/sfx/weapon_fist.ogg"
+  },
+  "sfx/weapon_pipe": {
+    "name_zh": "钢管攻击",
+    "path": "res://assets/audio/sfx/weapon_pipe.ogg"
+  },
+  "sfx/weapon_axe": {
+    "name_zh": "消防斧攻击",
+    "path": "res://assets/audio/sfx/weapon_axe.ogg"
+  },
+  "sfx/weapon_baton": {
+    "name_zh": "电击棍攻击",
+    "path": "res://assets/audio/sfx/weapon_baton.ogg"
+  },
+  "sfx/weapon_pistol": {
+    "name_zh": "手枪攻击",
+    "path": "res://assets/audio/sfx/weapon_pistol.ogg"
+  },
+  "sfx/weapon_shotgun": {
+    "name_zh": "霰弹枪攻击",
+    "path": "res://assets/audio/sfx/weapon_shotgun.ogg"
+  },
+  "sfx/enemy_death": {
+    "name_zh": "敌人死亡",
+    "path": "res://assets/audio/sfx/enemy_death.ogg"
+  },
+  "sfx/keycard_swipe": {
+    "name_zh": "门禁刷卡",
+    "path": "res://assets/audio/sfx/keycard_swipe.ogg"
+  },
+  "sfx/alarm": {
+    "name_zh": "警报",
+    "path": "res://assets/audio/sfx/alarm.ogg"
+  },
+  "sfx/radio_static": {
+    "name_zh": "无线电杂音",
+    "path": "res://assets/audio/sfx/radio_static.ogg"
+  },
+  "sfx/victory_jingle": {
+    "name_zh": "胜利/首领击败 (extra)",
+    "path": "res://assets/audio/sfx/victory_jingle.ogg"
+  },
+  "ui/bar_bg": {
+    "name_zh": "bar_bg",
+    "path": "res://assets/ui/bar_bg.png"
+  },
+  "ui/bar_fill_cyan": {
+    "name_zh": "bar_fill_cyan",
+    "path": "res://assets/ui/bar_fill_cyan.png"
+  },
+  "ui/bar_fill_green": {
+    "name_zh": "bar_fill_green",
+    "path": "res://assets/ui/bar_fill_green.png"
+  },
+  "ui/bar_fill_red": {
+    "name_zh": "bar_fill_red",
+    "path": "res://assets/ui/bar_fill_red.png"
+  },
+  "ui/button_danger": {
+    "name_zh": "button_danger",
+    "path": "res://assets/ui/button_danger.png"
+  },
+  "ui/button_disabled": {
+    "name_zh": "button_disabled",
+    "path": "res://assets/ui/button_disabled.png"
+  },
+  "ui/button_hover": {
+    "name_zh": "button_hover",
+    "path": "res://assets/ui/button_hover.png"
+  },
+  "ui/button_normal": {
+    "name_zh": "button_normal",
+    "path": "res://assets/ui/button_normal.png"
+  },
+  "ui/button_pressed": {
+    "name_zh": "button_pressed",
+    "path": "res://assets/ui/button_pressed.png"
+  },
+  "ui/divider": {
+    "name_zh": "divider",
+    "path": "res://assets/ui/divider.png"
+  },
+  "ui/input": {
+    "name_zh": "input",
+    "path": "res://assets/ui/input.png"
+  },
+  "ui/panel": {
+    "name_zh": "panel",
+    "path": "res://assets/ui/panel.png"
+  },
+  "ui/panel_double": {
+    "name_zh": "panel_double",
+    "path": "res://assets/ui/panel_double.png"
+  },
+  "ui/pip_off": {
+    "name_zh": "pip_off",
+    "path": "res://assets/ui/pip_off.png"
+  },
+  "ui/pip_on": {
+    "name_zh": "pip_on",
+    "path": "res://assets/ui/pip_on.png"
+  },
+  "font/main": {
+    "name_zh": "标题+正文像素字体 (Fusion Pixel 12px, 简体)",
+    "path": "res://assets/fonts/fusion-pixel-12px-proportional-zh_hans.ttf"
+  },
+  "craft/backpack": {
+    "name_zh": "战术背包",
+    "path": "res://assets/icons/craft/backpack.png"
+  },
+  "craft/team_lv2": {
+    "name_zh": "队员武装 Lv2",
+    "path": "res://assets/icons/craft/team_lv2.png"
+  },
+  "craft/team_lv3": {
+    "name_zh": "队员武装 Lv3",
+    "path": "res://assets/icons/craft/team_lv3.png"
+  },
+  "music/boss_battle_alt": {
+    "name_zh": "首领战（备用）",
+    "path": "res://assets/audio/music/alt/boss_battle_urgent_srg774.ogg",
+    "note": "previous boss track (Urgent, SRG774, CC0), kept as alternate"
+  },
+  "ui/pause": {
+    "name_zh": "暂停",
+    "path": "res://assets/icons/ui_controls/pause.png",
+    "note": "32x32"
+  },
+  "ui/pause_16": {
+    "name_zh": "暂停 (16x16)",
+    "path": "res://assets/icons/ui_controls/pause_16.png",
+    "note": "16x16, drawn natively"
+  },
+  "ui/play": {
+    "name_zh": "继续/播放",
+    "path": "res://assets/icons/ui_controls/play.png",
+    "note": "32x32"
+  },
+  "ui/play_16": {
+    "name_zh": "继续/播放 (16x16)",
+    "path": "res://assets/icons/ui_controls/play_16.png",
+    "note": "16x16, drawn natively"
+  },
+  "ui/speed_1x": {
+    "name_zh": "速度 1x",
+    "path": "res://assets/icons/ui_controls/speed_1x.png",
+    "note": "32x32"
+  },
+  "ui/speed_1x_16": {
+    "name_zh": "速度 1x (16x16)",
+    "path": "res://assets/icons/ui_controls/speed_1x_16.png",
+    "note": "16x16, drawn natively"
+  },
+  "ui/speed_2x": {
+    "name_zh": "速度 2x",
+    "path": "res://assets/icons/ui_controls/speed_2x.png",
+    "note": "32x32"
+  },
+  "ui/speed_2x_16": {
+    "name_zh": "速度 2x (16x16)",
+    "path": "res://assets/icons/ui_controls/speed_2x_16.png",
+    "note": "16x16, drawn natively"
+  },
+  "ui/speed_5x": {
+    "name_zh": "速度 5x",
+    "path": "res://assets/icons/ui_controls/speed_5x.png",
+    "note": "32x32"
+  },
+  "ui/speed_5x_16": {
+    "name_zh": "速度 5x (16x16)",
+    "path": "res://assets/icons/ui_controls/speed_5x_16.png",
+    "note": "16x16, drawn natively"
+  },
+  "ui/speed_10x": {
+    "name_zh": "速度 10x",
+    "path": "res://assets/icons/ui_controls/speed_10x.png",
+    "note": "32x32"
+  },
+  "ui/speed_10x_16": {
+    "name_zh": "速度 10x (16x16)",
+    "path": "res://assets/icons/ui_controls/speed_10x_16.png",
+    "note": "16x16, drawn natively"
+  },
+  "tile/floor_a": {
+    "name_zh": "房间地面 A",
+    "path": "res://assets/tiles/map/floor_a.png",
+    "note": "atlas index 0"
+  },
+  "tile/floor_b": {
+    "name_zh": "房间地面 B",
+    "path": "res://assets/tiles/map/floor_b.png",
+    "note": "atlas index 1"
+  },
+  "tile/floor_c": {
+    "name_zh": "房间地面 C（裂纹）",
+    "path": "res://assets/tiles/map/floor_c.png",
+    "note": "atlas index 2"
+  },
+  "tile/wall": {
+    "name_zh": "墙",
+    "path": "res://assets/tiles/map/wall.png",
+    "note": "atlas index 3"
+  },
+  "tile/door_open": {
+    "name_zh": "门（开）",
+    "path": "res://assets/tiles/map/door_open.png",
+    "note": "atlas index 4"
+  },
+  "tile/door_locked_blue": {
+    "name_zh": "上锁门（蓝卡）",
+    "path": "res://assets/tiles/map/door_locked_blue.png",
+    "note": "atlas index 5"
+  },
+  "tile/door_locked_red": {
+    "name_zh": "上锁门（红卡）",
+    "path": "res://assets/tiles/map/door_locked_red.png",
+    "note": "atlas index 6"
+  },
+  "tile/stairs_up": {
+    "name_zh": "楼梯（上）",
+    "path": "res://assets/tiles/map/stairs_up.png",
+    "note": "atlas index 7"
+  },
+  "tile/stairs_down": {
+    "name_zh": "楼梯（下）",
+    "path": "res://assets/tiles/map/stairs_down.png",
+    "note": "atlas index 8"
+  },
+  "tile/elevator": {
+    "name_zh": "电梯",
+    "path": "res://assets/tiles/map/elevator.png",
+    "note": "atlas index 9"
+  },
+  "tile/lobby": {
+    "name_zh": "大厅（基地）",
+    "path": "res://assets/tiles/map/lobby.png",
+    "note": "atlas index 10"
+  },
+  "tile/safe_room": {
+    "name_zh": "安全屋",
+    "path": "res://assets/tiles/map/safe_room.png",
+    "note": "atlas index 11"
+  },
+  "tile/rubble": {
+    "name_zh": "碎石",
+    "path": "res://assets/tiles/map/rubble.png",
+    "note": "atlas index 12"
+  },
+  "tile/blocked": {
+    "name_zh": "阻塞通道",
+    "path": "res://assets/tiles/map/blocked.png",
+    "note": "atlas index 13"
+  },
+  "tile/biohazard_seal": {
+    "name_zh": "生化封条",
+    "path": "res://assets/tiles/map/biohazard_seal.png",
+    "note": "atlas index 14"
+  },
+  "tile/loot": {
+    "name_zh": "可搜索物",
+    "path": "res://assets/tiles/map/loot.png",
+    "note": "atlas index 15"
+  },
+  "tile/loot_searched": {
+    "name_zh": "已搜索",
+    "path": "res://assets/tiles/map/loot_searched.png",
+    "note": "atlas index 16"
+  },
+  "tile/enemy_marker": {
+    "name_zh": "敌人标记",
+    "path": "res://assets/tiles/map/enemy_marker.png",
+    "note": "atlas index 17"
+  },
+  "tile/boss_marker": {
+    "name_zh": "首领标记",
+    "path": "res://assets/tiles/map/boss_marker.png",
+    "note": "atlas index 18"
+  },
+  "tile/event_marker": {
+    "name_zh": "事件标记（?）",
+    "path": "res://assets/tiles/map/event_marker.png",
+    "note": "atlas index 19"
+  },
+  "tile/fog": {
+    "name_zh": "迷雾（完全隐藏）",
+    "path": "res://assets/tiles/map/fog.png",
+    "note": "atlas index 20"
+  },
+  "tile/fog_edge": {
+    "name_zh": "迷雾边缘（抖动）",
+    "path": "res://assets/tiles/map/fog_edge.png",
+    "note": "atlas index 21"
+  },
+  "tile/fog_edge_n": {
+    "name_zh": "迷雾边缘 北",
+    "path": "res://assets/tiles/map/fog_edge_n.png",
+    "note": "atlas index 22"
+  },
+  "tile/fog_edge_s": {
+    "name_zh": "迷雾边缘 南",
+    "path": "res://assets/tiles/map/fog_edge_s.png",
+    "note": "atlas index 23"
+  },
+  "tile/fog_edge_w": {
+    "name_zh": "迷雾边缘 西",
+    "path": "res://assets/tiles/map/fog_edge_w.png",
+    "note": "atlas index 24"
+  },
+  "tile/fog_edge_e": {
+    "name_zh": "迷雾边缘 东",
+    "path": "res://assets/tiles/map/fog_edge_e.png",
+    "note": "atlas index 25"
+  },
+  "tile/explored_dim": {
+    "name_zh": "已探索变暗叠加",
+    "path": "res://assets/tiles/map/explored_dim.png",
+    "note": "atlas index 26"
+  },
+  "tile/team_marker": {
+    "name_zh": "队伍标记",
+    "path": "res://assets/tiles/map/team_marker.png",
+    "note": "atlas index 27"
+  },
+  "tile/team_marker_blink": {
+    "name_zh": "队伍标记（闪烁帧）",
+    "path": "res://assets/tiles/map/team_marker_blink.png",
+    "note": "atlas index 28"
+  },
+  "tile/path_dot": {
+    "name_zh": "路径点",
+    "path": "res://assets/tiles/map/path_dot.png",
+    "note": "atlas index 29"
+  },
+  "tile/corridor": {
+    "name_zh": "走廊",
+    "path": "res://assets/tiles/map/corridor.png",
+    "note": "atlas index 30"
+  },
+  "tile/room_floor": {
+    "name_zh": "房间地面",
+    "path": "res://assets/tiles/map/room_floor.png",
+    "note": "atlas index 31"
+  },
+  "tile/room_floor_b": {
+    "name_zh": "房间地面 B",
+    "path": "res://assets/tiles/map/room_floor_b.png",
+    "note": "atlas index 32"
+  },
+  "tile/room_floor_c": {
+    "name_zh": "房间地面 C",
+    "path": "res://assets/tiles/map/room_floor_c.png",
+    "note": "atlas index 33"
+  },
+  "tile/room_unknown": {
+    "name_zh": "未知房间（?）",
+    "path": "res://assets/tiles/map/room_unknown.png",
+    "note": "atlas index 34"
+  },
+  "tile/cache_box": {
+    "name_zh": "散点：箱子",
+    "path": "res://assets/tiles/map/cache_box.png",
+    "note": "atlas index 35"
+  },
+  "tile/cache_box_opened": {
+    "name_zh": "散点：箱子（已搜索）",
+    "path": "res://assets/tiles/map/cache_box_opened.png",
+    "note": "atlas index 36"
+  },
+  "tile/cache_body": {
+    "name_zh": "散点：尸体",
+    "path": "res://assets/tiles/map/cache_body.png",
+    "note": "atlas index 37"
+  },
+  "tile/cache_body_opened": {
+    "name_zh": "散点：尸体（已搜索）",
+    "path": "res://assets/tiles/map/cache_body_opened.png",
+    "note": "atlas index 38"
+  },
+  "tile/cache_cabinet": {
+    "name_zh": "散点：柜子",
+    "path": "res://assets/tiles/map/cache_cabinet.png",
+    "note": "atlas index 39"
+  },
+  "tile/cache_cabinet_opened": {
+    "name_zh": "散点：柜子（已搜索）",
+    "path": "res://assets/tiles/map/cache_cabinet_opened.png",
+    "note": "atlas index 40"
+  },
+  "tile/exit_stairs": {
+    "name_zh": "出口：楼梯",
+    "path": "res://assets/tiles/map/exit_stairs.png",
+    "note": "atlas index 41"
+  },
+  "tile/exit_elevator": {
+    "name_zh": "出口：电梯",
+    "path": "res://assets/tiles/map/exit_elevator.png",
+    "note": "atlas index 42"
+  },
+  "tile/exit_lobby": {
+    "name_zh": "出口：大厅",
+    "path": "res://assets/tiles/map/exit_lobby.png",
+    "note": "atlas index 43"
+  },
+  "tile/map_tileset": {
+    "name_zh": "地图图块图集",
+    "path": "res://assets/tiles/map/map_tileset.png",
+    "note": "8 columns, see tiles/map/TILESET.md"
+  },
+  "sfx/footstep": {
+    "name_zh": "脚步（每格）",
+    "path": "res://assets/audio/sfx/footstep.ogg",
+    "note": "synthesized original"
+  },
+  "sfx/fog_reveal": {
+    "name_zh": "迷雾揭示",
+    "path": "res://assets/audio/sfx/fog_reveal.ogg",
+    "note": "synthesized original"
+  },
+  "sfx/cache_open": {
+    "name_zh": "打开散点/搜索",
+    "path": "res://assets/audio/sfx/cache_open.ogg",
+    "note": "synthesized original"
+  },
+  "tile/team_remains": {
+    "name_zh": "探险队遗骸",
+    "path": "res://assets/tiles/map/team_remains.png",
+    "note": "drawn by g-3, no third-party license"
+  },
+  "tile/team_remains_looted": {
+    "name_zh": "探险队遗骸（已取回）",
+    "path": "res://assets/tiles/map/team_remains_looted.png",
+    "note": "drawn by g-3"
+  }
 }

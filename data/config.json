@@ -74,14 +74,14 @@
       11
     ],
     "reveal_radius": 2,
-    "tile_seconds": 2,
+    "tile_seconds": 0.5,
     "tiles_per_supply_step": 3,
     "no_supply_damage_per_supply_step": 2,
     "show_return_cost": true,
     "safe_room_teleport": false,
     "caches": {
       "per_floor": 6,
-      "search_seconds": 5,
+      "search_seconds": 1,
       "loot_table": [
         {
           "scrap": 3
@@ -118,7 +118,21 @@
       "cleared_elevator"
     ],
     "floor_change_tiles": 1,
-    "start_reveal_radius": 2
+    "start_reveal_radius": 2,
+    "path_cancel": [
+      "click_other_tile",
+      "any_wasd_or_arrow"
+    ],
+    "remains": {
+      "on_any_wipe": true,
+      "drops": "whole_backpack",
+      "at": "wipe_tile",
+      "marker": "remains",
+      "pickup_seconds": 1,
+      "per_floor_max": 1,
+      "replace_older": true,
+      "members_revive": false
+    }
   },
   "time_controls": {
     "pause": true,
@@ -139,5 +153,9 @@
     "P4": "探索二楼，找到红卡；发电机升到 Lv2",
     "P5": "坐货运电梯下到地下室，修好发电机 Lv3，找到无线电零件",
     "P6": "消灭零号，修好电台"
+  },
+  "expedition_packing": {
+    "default_carry": "round_trip_x1.5",
+    "warn_if_base_below_upkeep_seconds": 300
   }
 }

@@ -4,7 +4,7 @@ extends "res://tests/run_tests.gd"
 ## 逐页遍历所有可见的 Button / Label，文字放不下（被截断）即失败。
 var ui_frames := 0
 var ui_main: Node
-var ui_tabs := ["lobby", "survivors", "explore", "lore"]
+var ui_tabs := ["lobby", "survivors", "explore", "explore_active", "lore"]   # explore = 出发准备页，explore_active = 探险中
 var ui_step := 0
 var ui_wait := 0
 
@@ -44,8 +44,22 @@ func _process(_d: float):
 	if ui_step >= ui_tabs.size():
 		return false
 	var tab: String = ui_tabs[ui_step]
+	var real_tab: String = "explore" if tab == "explore_active" else tab
 	if ui_wait == 0:
-		ui_main.current_tab = tab
+		if tab == "explore_active" and not root.get_node("Expedition").active():
+			var ex = root.get_node("Expedition")
+			GS.resources["food"] = 99.0
+			GS.resources["water"] = 99.0
+			ex.set_plan_members(1)
+			ex.set_plan_supply("food", 10)
+			ex.set_plan_supply("water", 10)
+			if not ex.depart("f1"):
+				fails.append("界面文字检查：探险中页面没能出发")
+			# 背包塞满各种东西、日志里有长句，测最坏情况的版面
+			for k in ["scrap", "parts", "chem", "meds", "ammo", "battery"]:
+				ex.bag_add(k, 1.0)
+			GS.add_log("你在碎玻璃和翻倒的桌椅间翻找，捡到一些废料，还听到走廊尽头有东西在拖着脚走。")
+		ui_main.current_tab = real_tab
 		ui_main._refresh()
 		ui_wait = 1
 		return false
@@ -54,6 +68,11 @@ func _process(_d: float):
 		return false
 	var bad := []
 	_walk_controls(ui_main, bad)
+	if tab.begins_with("explore"):   # 探险页（准备 / 探险中）必须一屏放下，不能要滚动
+		var sc: ScrollContainer = ui_main.tab_panels["explore"].get_parent()
+		var vb := sc.get_v_scroll_bar()
+		if vb.max_value > vb.page + 1.0:
+			bad.append("整页需要纵向滚动：内容高 %.0f > 可见高 %.0f" % [vb.max_value, vb.page])
 	for b in bad:
 		fails.append("界面文字被截断（%s 页）：%s" % [tab, b])
 	print("ui text check [", tab, "] current=", ui_main.current_tab, ": ", "OK" if bad.is_empty() else str(bad))

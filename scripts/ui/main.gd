@@ -28,7 +28,6 @@ var btn_radio: Button
 var ending_panel: PanelContainer
 var lore_box: VBoxContainer
 var _lore_key := -1
-var _map_floor := "f1"     # 在基地时地图显示的楼层
 var build_header: Label
 var build_buttons: Dictionary = {}
 var craft_header: Label
@@ -391,6 +390,8 @@ func _build_survivors(p: VBoxContainer) -> void:
 		row.add_child(jic)
 		var name_l := _label("")
 		row.add_child(name_l)
+		for tipped in [jic, name_l]:
+			_attach_tip(tipped, func(): return _job_tip(id))
 		var minus := Button.new()
 		minus.text = " - "
 		minus.pressed.connect(func(): GameState.assign_job(id, -1))
@@ -408,6 +409,99 @@ func _build_survivors(p: VBoxContainer) -> void:
 		row.add_child(mode)
 		p.add_child(row)
 		job_rows[id] = {"row": row, "label": name_l, "minus": minus, "plus": plus, "mode": mode}
+
+
+## 悬停（鼠标）显示 tooltip；触屏长按 0.5 秒弹出同样内容的小面板，再点一下收起。
+func _attach_tip(c: Control, text_of: Callable) -> void:
+	c.mouse_filter = Control.MOUSE_FILTER_STOP
+	c.tooltip_text = str(text_of.call())
+	c.mouse_entered.connect(func(): c.tooltip_text = str(text_of.call()))
+	var timer := Timer.new()
+	timer.one_shot = true
+	timer.wait_time = LONG_PRESS_SECONDS
+	c.add_child(timer)
+	timer.timeout.connect(func(): show_tip(c, str(text_of.call())))
+	c.gui_input.connect(func(e):
+		if e is InputEventMouseButton and (e as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+			if (e as InputEventMouseButton).pressed:
+				timer.start()
+			else:
+				timer.stop()
+		elif e is InputEventScreenTouch:
+			if (e as InputEventScreenTouch).pressed:
+				timer.start()
+			else:
+				timer.stop())
+
+
+const LONG_PRESS_SECONDS := 0.5
+var _tip_panel: PanelContainer
+
+
+func show_tip(anchor: Control, text: String) -> void:
+	hide_tip()
+	_tip_panel = PanelContainer.new()
+	_tip_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_tip_panel.z_index = 100
+	var l := _label(text, C_TEXT, FS, false)
+	_tip_panel.add_child(l)
+	add_child(_tip_panel)
+	var r := anchor.get_global_rect()
+	var vs := get_viewport_rect().size
+	_tip_panel.reset_size()
+	var sz := _tip_panel.get_combined_minimum_size()
+	_tip_panel.position = Vector2(clampf(r.position.x, 2.0, maxf(2.0, vs.x - sz.x - 2.0)), clampf(r.end.y + 2.0, 2.0, maxf(2.0, vs.y - sz.y - 2.0)))
+
+
+func hide_tip() -> void:
+	if _tip_panel != null and is_instance_valid(_tip_panel):
+		_tip_panel.queue_free()
+	_tip_panel = null
+
+
+## 岗位说明：每人每个结算周期（tick_seconds）的产出 / 消耗、额外效果、解锁条件。数值全部来自 jobs.json。
+func _job_tip(id: String) -> String:
+	var j := DataDB.row("jobs", id)
+	var per := "每人每 %s 秒" % GameState._fmt(TickClock.tick_seconds)
+	var lines := [DataDB.display_name(id)]
+	var modes: Array = j.get("modes", [])
+	if modes.is_empty():
+		lines.append("%s：%s" % [per, _flow_text(j.get("produce", {}), j.get("consume", {}))])
+	else:
+		for m in modes:
+			var req := ""
+			if m.has("requires_fortified"):
+				req = "（需要设防 %s）" % DataDB.display_name(str(m["requires_fortified"]))
+			lines.append("%s 模式 %s%s：%s" % [per, str(m.get("id", "")), req, _flow_text(m.get("produce", {}), m.get("consume", {}))])
+	var mf: Dictionary = j.get("multiplier_from", {})
+	for rid in mf:
+		lines.append("设防 %s 后产出 ×%s%s" % [DataDB.display_name(str(rid)), GameState._fmt(float(mf[rid])), "（已生效）" if GameState.is_fortified(str(rid)) else ""])
+	var eff: Dictionary = j.get("effect", {})
+	for k in eff:
+		lines.append("额外效果：%s" % _effect_text(j, str(k), float(eff[k])))
+	var need := []
+	if j.has("requires"):
+		need.append("建造 %s" % DataDB.display_name(str(j["requires"])))
+	if j.has("requires_fortified"):
+		need.append("设防 %s" % DataDB.display_name(str(j["requires_fortified"])))
+	lines.append("解锁条件：%s%s" % ["、".join(need) if not need.is_empty() else "无", "（已满足）" if GameState.job_available(id) and not need.is_empty() else ""])
+	return "\n".join(lines)
+
+
+func _flow_text(produce: Dictionary, consume: Dictionary) -> String:
+	var parts := []
+	if not produce.is_empty():
+		parts.append("产出 " + GameState.format_cost(produce))
+	if not consume.is_empty():
+		parts.append("消耗 " + GameState.format_cost(consume))
+	return "，".join(parts) if not parts.is_empty() else "无产出、无消耗"
+
+
+## jobs.json 的 effect 里每个键的显示名：优先用该岗位的 effect_text[键]；没有时按键名显示（并在报告里提醒策划补文字）。
+func _effect_text(j: Dictionary, key: String, v: float) -> String:
+	var names: Dictionary = j.get("effect_text", {})
+	var label := str(names.get(key, key))
+	return "%s %s" % [label, "%s%%" % GameState._fmt(v * 100.0) if absf(v) < 1.0 else GameState._fmt(v)]
 
 
 func _build_explore(p: VBoxContainer) -> void:
@@ -428,7 +522,7 @@ func _ex_structure_key() -> String:
 	return JSON.stringify([ex.get("active"), ex.get("room"), Expedition.in_combat(), c.get("enemies", []).size(),
 		ex.get("pending_event"), Expedition.pile().keys(), ex.get("team", []).size(), ex["hero"]["owned_weapons"],
 		ex["hero"]["weapons"], ex["hero"]["owned_armors"], GameState.lore_fragments.size(), GameState.stages.has("P3"),
-		ex.get("fortified", []), GameState.population, ex.get("floor"), Expedition.deepest_reachable_floor(), _map_floor, Expedition.start_options(), Expedition.plan_start(), Expedition.current_cache().get("opened", null), Expedition.room_state(str(ex.get("room", ""))).get("cleared", false)])
+		ex.get("fortified", []), GameState.population, ex.get("floor"), Expedition.deepest_reachable_floor(), Expedition.plan_floor(), Expedition.remains_map(), Expedition.start_options(), Expedition.plan_start(), Expedition.current_cache().get("opened", null), Expedition.room_state(str(ex.get("room", ""))).get("cleared", false)])
 
 
 func _upd(node: Control, f: Callable) -> void:
@@ -459,27 +553,54 @@ func _rebuild_explore() -> void:
 		c.queue_free()
 	_ex_updaters = []
 	var p := explore_root
-	var ex: Dictionary = GameState.expedition
 	if Expedition.in_combat():
 		_build_combat(p)
 		return
 	var hp_l := _label("", C_ACCENT, FS, true)
 	_upd(hp_l, func(l): l.text = _team_status())
-	map_side = null
+	# 出发准备：左右两栏（没有地图），整页不滚动。
 	if not Expedition.active():
-		p.add_child(hp_l)
-		_build_prepare(p)
-		p.add_child(_build_map_grid())
-	else:
-		# 探险中：状态和操作放到地图右边，地图尽量靠上
-		var holder := _build_map_grid()
-		p.add_child(holder)
-		if map_side != null:
-			map_side.add_child(hp_l)
-			map_side.move_child(hp_l, 0)
-			_build_room(map_side)
-	if not GameState.lore_fragments.is_empty() and not Expedition.active():
-		p.add_child(_label("剧情碎片 %d / %d（全文见“档案”页）" % [GameState.lore_fragments.size(), DataDB.lore_count()], C_DIM))
+		var cols := HBoxContainer.new()
+		cols.add_theme_constant_override("separation", 12)
+		p.add_child(cols)
+		var lc := VBoxContainer.new()
+		lc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		lc.size_flags_stretch_ratio = 1.0
+		lc.add_theme_constant_override("separation", 2)
+		var rc2 := VBoxContainer.new()
+		rc2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		rc2.size_flags_stretch_ratio = 1.0
+		rc2.add_theme_constant_override("separation", 2)
+		cols.add_child(lc)
+		cols.add_child(rc2)
+		lc.add_child(hp_l)
+		map_log_box = null
+		_build_prepare(lc, rc2)
+		if not GameState.lore_fragments.is_empty():
+			lc.add_child(_label("剧情碎片 %d / %d（见“档案”页）" % [GameState.lore_fragments.size(), DataDB.lore_count()], C_DIM))
+		return
+	# 探险中：左：地图；右：状态 + 操作 + 图例 + 日志。整页不滚动。
+	var holder := _build_map_grid()
+	p.add_child(holder)
+	var side := map_side
+	side.add_child(hp_l)
+	if bool(Expedition.wm_cfg().get("show_return_cost", true)):
+		var rc := _label("", C_ACCENT, FS, true)
+		_upd(rc, func(l):
+			var c: Dictionary = Expedition.return_cost()
+			var cost: Dictionary = c["cost"]
+			l.text = "回程预计：%d 格，食物 %s，净水 %s（%s）" % [int(c["tiles"]), GameState._fmt(float(cost.get("food", 0))), GameState._fmt(float(cost.get("water", 0))),
+				"补给够" if bool(c["ok"]) else "补给不够！"]
+			l.add_theme_color_override("font_color", C_ACCENT if bool(c["ok"]) else C_WARN))
+		side.add_child(rc)
+	_build_room(side)
+	side.add_child(_legend(map_view))
+	var lb := VBoxContainer.new()
+	lb.add_theme_constant_override("separation", 0)
+	side.add_child(lb)
+	map_log_box = lb
+	_fill_map_log()
+
 
 
 func _rebuild_lore() -> void:
@@ -536,35 +657,27 @@ func _build_equipment(p: VBoxContainer) -> void:
 		p.add_child(row)
 
 
-func _build_prepare(p: VBoxContainer) -> void:
+func _build_prepare(p: VBoxContainer, q: VBoxContainer) -> void:
 	_build_equipment(p)
 	if not GameState.expedition_unlocked():
 		p.add_child(_label("需要 %d 名幸存者和撬棍才能出发。" % int(Expedition.team_cfg().get("unlock", {}).get("population", 5)), C_DIM))
 		return
+	Expedition.plan_apply_default()
 	var heal := _small_btn("用药（1 药品，回 %s HP）" % GameState._fmt(float(Expedition.team_cfg().get("meds_heal", 10))), func(): Expedition.use_meds())
+	heal.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_upd(heal, func(b): b.disabled = GameState.res("meds") < 1 or float(GameState.expedition["hero"]["hp"]) >= Expedition.hero_max_hp())
 	p.add_child(heal)
-	var frow := HBoxContainer.new()
-	var fl_l := _label("")
-	_upd(fl_l, func(l): l.text = "目标楼层：%s" % str(DataDB.map(Expedition.plan_floor()).get("name", "")))
-	frow.add_child(fl_l)
+	# 目标楼层 / 出发点：只有一个可选项时只显示文字；多个时「标题 + 一排选项按钮」，当前项按钮置灰，值只出现一次
+	var floors := []
 	for fl in Expedition.STAGE_FLOORS:
 		if Expedition.floor_reachable(fl):
-			var fid: String = fl
-			frow.add_child(_small_btn(str(DataDB.map(fid).get("name", fid)), func(): Expedition.set_plan_floor(fid)))
-	p.add_child(frow)
-	# 出发点：大厅，或任何楼梯 / 电梯房间已清空的楼层
-	var srow := HBoxContainer.new()
-	var sl := _label("")
-	_upd(sl, func(l): l.text = "出发点：%s" % ("大厅" if Expedition.plan_start() == Expedition.lobby_id() else str(Expedition.room(Expedition.plan_start()).get("name", ""))))
-	srow.add_child(sl)
+			floors.append([fl, str(DataDB.map(fl).get("name", fl))])
+	_selector(p, "目标楼层", floors, func(): return Expedition.plan_floor(), func(id): Expedition.set_plan_floor(id))
+	var starts := []
 	for sid in Expedition.start_options():
 		var rid: String = sid
-		var nm := "大厅" if rid == Expedition.lobby_id() else "%s·%s" % [str(DataDB.map(DataDB.room_floor(rid)).get("name", "")), str(Expedition.room(rid).get("name", rid))]
-		var sb := _small_btn(nm, func(): Expedition.set_plan_start(rid))
-		_upd(sb, func(b): b.disabled = Expedition.plan_start() == rid)
-		srow.add_child(sb)
-	p.add_child(srow)
+		starts.append([rid, "大厅" if rid == Expedition.lobby_id() else "%s·%s" % [str(DataDB.map(DataDB.room_floor(rid)).get("name", "")), str(Expedition.room(rid).get("name", rid))]])
+	_selector(p, "出发点", starts, func(): return Expedition.plan_start(), func(id): Expedition.set_plan_start(id))
 	var mrow := HBoxContainer.new()
 	var ml := _label("")
 	_upd(ml, func(l): l.text = "队员 %d（最多 %d，基地可用 %d）" % [int(Expedition.plan()["members"]), Expedition.plan_max_members(), Expedition.available_members()])
@@ -574,6 +687,7 @@ func _build_prepare(p: VBoxContainer) -> void:
 	p.add_child(mrow)
 	for rid in ["food", "water", "meds", "ammo", "battery"]:
 		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 2)
 		var l := _label("")
 		var id: String = rid
 		_upd(l, func(x): x.text = "带 %s %d（仓库 %s）" % [DataDB.display_name(id), int(Expedition.plan()["supplies"].get(id, 0)), GameState._fmt(floorf(GameState.res(id)))])
@@ -581,19 +695,44 @@ func _build_prepare(p: VBoxContainer) -> void:
 		for d in [-5, -1, 1, 5]:
 			var dd: int = d
 			row.add_child(_small_btn("%+d" % dd, func(): Expedition.set_plan_supply(id, int(Expedition.plan()["supplies"].get(id, 0)) + dd)))
-		p.add_child(row)
-	var go := _small_btn("出发（一楼）", func(): Expedition.depart("f1"))
+		q.add_child(row)
+	var warn := _label("", C_WARN, FS, true)
+	_upd(warn, func(l):
+		var w := Expedition.packing_warnings()
+		l.visible = not w.is_empty()
+		l.text = "！" + "；".join(w))
+	q.add_child(warn)
+	var go := _small_btn("出发", func(): Expedition.depart())
+	go.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_upd(go, func(b):
 		b.disabled = not Expedition.can_depart()
-		b.text = "出发（一楼）  背包 %d/%d 格，每步消耗 %s" % [Expedition.slots_of(Expedition.plan()["supplies"]), Expedition.capacity(), GameState.format_cost(Expedition.move_cost_for(1 + int(Expedition.plan()["members"])))])
-	p.add_child(go)
+		b.text = "出发（%s）  背包 %d/%d 格" % [str(DataDB.map(Expedition.plan_floor()).get("name", "")), Expedition.slots_of(Expedition.plan()["supplies"]), Expedition.capacity()])
+	q.add_child(go)
+	var cost := _label("", C_DIM, FS, true)
+	_upd(cost, func(l): l.text = "每走 %d 格消耗 %s" % [Expedition.tiles_per_step(), GameState.format_cost(Expedition.move_cost_for(1 + int(Expedition.plan()["members"])))])
+	q.add_child(cost)
+
+
+## 选项行：只有 1 个选项 → 纯文字「标题：值」；多个 → 「标题」+ 一排按钮（当前项置灰）。
+func _selector(p: VBoxContainer, title: String, opts: Array, current: Callable, pick: Callable) -> void:
+	var row := HBoxContainer.new()
+	p.add_child(row)
+	if opts.size() <= 1:
+		row.add_child(_label("%s：%s" % [title, str(opts[0][1]) if opts.size() == 1 else "—"]))
+		return
+	row.add_child(_label(title + " "))
+	for o in opts:
+		var id: String = str(o[0])
+		var b := _small_btn(str(o[1]), func(): pick.call(id))
+		_upd(b, func(x): x.disabled = str(current.call()) == id)
+		row.add_child(b)
+
 
 
 func _build_room(p: VBoxContainer) -> void:
 	var rid := str(GameState.expedition["room"])
 	var r := Expedition.room(rid)
-	p.add_child(_label("当前位置：%s%s" % [r.get("name", rid) if rid != "" else "走廊", "（安全屋）" if bool(r.get("safe_room", false)) else ""], C_ACCENT))
-	# 行进 / 搜索进度条（team.move_seconds / room_search_seconds）
+	# 行进 / 搜索进度条（行进 world_map.tile_seconds；搜索 team.room_search_seconds 等）
 	var busy_lbl := _label("", C_DIM)
 	p.add_child(busy_lbl)
 	var busy_bar := ProgressBar.new()
@@ -616,16 +755,21 @@ func _build_room(p: VBoxContainer) -> void:
 	var ch := Expedition.room_event_choices()
 	if not ch.is_empty():
 		p.add_child(_label(str(DataDB.row("events", str(GameState.expedition["pending_event"])).get("text", "")), C_WARN, FS, true))
+		var chf := HFlowContainer.new()
+		chf.add_theme_constant_override("h_separation", 4)
+		chf.add_theme_constant_override("v_separation", 2)
+		p.add_child(chf)
 		for i in ch.size():
 			var idx: int = i
 			var b := _small_btn(str(ch[i].get("text", "…")), func(): Expedition.choose_room_event(idx))
 			_upd(b, func(x): x.disabled = not Expedition.can_choose_room(idx))
-			p.add_child(b)
+			chf.add_child(b)
 	var pile := Expedition.pile()
 	if not pile.is_empty():
-		p.add_child(_label("地上：", C_DIM))
-		var g := GridContainer.new()
-		g.columns = 3
+		var g := HFlowContainer.new()
+		g.add_theme_constant_override("h_separation", 4)
+		g.add_theme_constant_override("v_separation", 2)
+		g.add_child(_label("地上：", C_DIM))
 		for k in pile:
 			var id: String = k
 			var b := _small_btn("拿 %s ×%s" % [DataDB.display_name(id), GameState._fmt(float(pile[id]))], func(): Expedition.take(id))
@@ -634,7 +778,9 @@ func _build_room(p: VBoxContainer) -> void:
 			g.add_child(b)
 		g.add_child(_small_btn("全部拿走", func(): Expedition.take_all()))
 		p.add_child(g)
-	var acts := HBoxContainer.new()
+	var acts := HFlowContainer.new()
+	acts.add_theme_constant_override("h_separation", 4)
+	acts.add_theme_constant_override("v_separation", 2)
 	p.add_child(acts)
 	if bool(r.get("fortify", false)) and not GameState.is_fortified(rid):
 		var f := _small_btn("设防（%s）" % GameState.format_cost(DataDB.table("fortify", {}).get("cost", {})), func(): Expedition.fortify())
@@ -648,6 +794,9 @@ func _build_room(p: VBoxContainer) -> void:
 	var csr := _small_btn("搜索散点", func(): Expedition.search_cache())
 	_upd(csr, func(x): x.visible = Expedition.can_search_cache())
 	acts.add_child(csr)
+	var rmb := _small_btn("取回遗骸", func(): Expedition.search_remains())
+	_upd(rmb, func(x): x.visible = Expedition.can_search_remains())
+	acts.add_child(rmb)
 	var bk := _small_btn("在这里结算", func(): Expedition.bank())
 	_upd(bk, func(x): x.visible = Expedition.can_bank())
 	acts.add_child(bk)
@@ -663,69 +812,51 @@ func _build_room(p: VBoxContainer) -> void:
 	_upd(med, func(x): x.disabled = Expedition.bag("meds") < 1)
 	acts.add_child(med)
 	if not Expedition.backpack().is_empty():
-		var drow := HBoxContainer.new()
-		drow.add_child(_label("放下：", C_DIM))
-		for k in Expedition.backpack():
-			var id: String = k
-			drow.add_child(_small_btn(DataDB.display_name(id), func(): Expedition.drop(id, 1)))
-		p.add_child(drow)
+		# 放下东西腾格子：一个下拉菜单，选哪样放下 1 个
+		var mb := MenuButton.new()
+		mb.text = "放下…"
+		mb.flat = false
+		var keys: Array = Expedition.backpack().keys()
+		for i in keys.size():
+			mb.get_popup().add_item(DataDB.display_name(str(keys[i])), i)
+		mb.get_popup().id_pressed.connect(func(i): Expedition.drop(str(keys[i]), 1))
+		acts.add_child(mb)
+	acts.add_child(_legend_toggle())
 
 
 const MapView := preload("res://scripts/ui/map_view.gd")
 
 
-## 大地图（design §6.2）：格子地图 + 悬停说明 + 回程预计消耗 + 图例
+## 大地图（design §6.2）：格子地图 + 悬停说明；右侧由调用方填（状态 / 出发准备 / 图例 / 日志）
 func _build_map_grid() -> Control:
-	var f := str(GameState.expedition.get("floor", "")) if Expedition.active() else _map_floor
+	var f := str(GameState.expedition.get("floor", "")) if Expedition.active() else Expedition.plan_floor()
 	if f == "" or not Expedition.floor_reachable(f):
 		f = "f1"
 	var mp := DataDB.map(f)
 	var box := VBoxContainer.new()
-	var frow := HBoxContainer.new()
-	box.add_child(frow)
-	frow.add_child(_label(str(mp.get("name", f)), C_ACCENT if Expedition.active() else C_DIM))
-	if not Expedition.active():
-		for fl in Expedition.STAGE_FLOORS:
-			if Expedition.floor_reachable(fl):
-				var fid: String = fl
-				var fb := _small_btn(str(DataDB.map(fid).get("name", fid)), func(): _map_floor = fid; _ex_key = "")
-				fb.disabled = fid == f
-				frow.add_child(fb)
+	box.add_theme_constant_override("separation", 2)
+	var floor_l := _label("", C_ACCENT if Expedition.active() else C_DIM)
+	# 探险中：楼层 · 当前所在房间（放在地图上方，省出一行）
+	_upd(floor_l, func(l):
+		var rid := str(GameState.expedition.get("room", ""))
+		var r := Expedition.room(rid)
+		l.text = str(mp.get("name", f)) if not Expedition.active() else "%s · %s%s" % [mp.get("name", f), r.get("name", rid) if rid != "" else "走廊", "（安全屋）" if bool(r.get("safe_room", false)) else ""])
+	box.add_child(floor_l)
 	var mv = MapView.new()
 	mv.floor_id = f
+	map_view = mv
 	var mcol := VBoxContainer.new()
+	mcol.add_theme_constant_override("separation", 2)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	box.add_child(row)
 	row.add_child(mcol)
 	mcol.add_child(mv)
-	# 地图右边：回程消耗、图例（探险中还有物资和日志）
 	var side := VBoxContainer.new()
 	side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	side.add_theme_constant_override("separation", 2)
 	row.add_child(side)
 	map_side = side
-	if Expedition.active() and bool(Expedition.wm_cfg().get("show_return_cost", true)):
-		var rc := _label("", C_ACCENT, FS, true)
-		_upd(rc, func(l):
-			var c: Dictionary = Expedition.return_cost()
-			var cost: Dictionary = c["cost"]
-			l.text = "回程预计：%d 格，食物 %s，净水 %s（%s）" % [int(c["tiles"]), GameState._fmt(float(cost.get("food", 0))), GameState._fmt(float(cost.get("water", 0))),
-				"补给够" if bool(c["ok"]) else "补给不够！"]
-			l.add_theme_color_override("font_color", C_ACCENT if bool(c["ok"]) else C_WARN))
-		side.add_child(rc)
-	side.add_child(_legend(mv))
-	if Expedition.active():
-		side.add_child(_label("日志", C_ACCENT))
-		var ls := ScrollContainer.new()
-		ls.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-		ls.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		ls.custom_minimum_size = Vector2(0, 44)
-		side.add_child(ls)
-		var lb := VBoxContainer.new()
-		lb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		ls.add_child(lb)
-		map_log_box = lb
-		_fill_map_log()
 	var hov := _label("", C_DIM, FS, true)
 	hov.text = MAP_HINT
 	hov.custom_minimum_size = Vector2(mv.custom_minimum_size.x, 0)
@@ -734,9 +865,12 @@ func _build_map_grid() -> Control:
 	return box
 
 
-const MAP_HINT := "点击已点亮的格子走过去；方向键 / WASD 走一格"
+const MAP_HINT := "点亮的格子可点击；方向键 / WASD 走一格"
 var map_log_box: VBoxContainer
 var map_side: VBoxContainer
+var map_view
+const MAP_LOG_LINES := 3
+var _legend_open := true
 
 
 func _fill_map_log() -> void:
@@ -744,18 +878,22 @@ func _fill_map_log() -> void:
 		return
 	for c in map_log_box.get_children():
 		c.queue_free()
-	var lines: Array = GameState.log_lines
-	for i in range(maxi(0, lines.size() - 30), lines.size()):
-		map_log_box.add_child(_label(str(lines[i]), C_TEXT if i >= lines.size() - 3 else C_DIM, FS, true))
+	var lines: Array = GameState.log_lines   # 最新的在最前面（push_front）
+	for i in range(mini(MAP_LOG_LINES, lines.size()) - 1, -1, -1):
+		map_log_box.add_child(_label(str(lines[i]), C_TEXT if i == 0 else C_DIM, FS, true))
 
 
-## 图例：用真实图块
+## 图例：用真实图块；可折叠（_legend_open）
 func _legend(mv) -> Control:
 	var g := GridContainer.new()
-	g.columns = 6   # 每项 = 图标 + 文字，3 项一行
+	g.columns = 8   # 每项 = 图标 + 文字，4 项一行
+	g.add_theme_constant_override("h_separation", 4)
+	g.add_theme_constant_override("v_separation", 0)
+	_legend_grid = g
+	g.visible = _legend_open
 	var items := [["room_unknown", "未知房间"], ["enemy_marker", "敌人"], ["boss_marker", "首领"], ["loot", "地上物资"],
 		["loot_searched", "已搜索"],
-		["cache_box", "散点：箱子"], ["cache_body", "散点：尸体"], ["cache_cabinet", "散点：柜子"],
+		["cache_box", "散点：箱子"], ["cache_body", "散点：尸体"], ["cache_cabinet", "散点：柜子"], ["team_remains", "遗骸"],
 		["exit_lobby", "大厅（结算点）"], ["exit_elevator", "电梯"], ["exit_stairs", "楼梯"], ["safe_room", "安全屋"], ["team_marker", "队伍"]]
 	for it in items:
 		var tr := TextureRect.new()
@@ -766,6 +904,19 @@ func _legend(mv) -> Control:
 		g.add_child(tr)
 		g.add_child(_label(str(it[1]), C_DIM))
 	return g
+
+
+var _legend_grid: Control
+## 图例开关按钮：放在操作按钮那一行里（省一行高度）
+func _legend_toggle() -> Button:
+	var tg := _small_btn("", func(): pass)
+	var sync := func():
+		if _legend_grid != null and is_instance_valid(_legend_grid):
+			_legend_grid.visible = _legend_open
+		tg.text = "图例 ▲" if _legend_open else "图例 ▼"
+	tg.pressed.connect(func(): _legend_open = not _legend_open; sync.call())
+	sync.call()
+	return tg
 
 
 func _build_combat(p: VBoxContainer) -> void:
@@ -1011,6 +1162,8 @@ func _update_explore_hint() -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if _tip_panel != null and ((event is InputEventMouseButton and event.pressed) or (event is InputEventScreenTouch and event.pressed) or (event is InputEventKey and event.pressed)):
+		hide_tip()
 	# 暂停快捷键来自 config.time_controls.pause_key（缺省 space）
 	if not TickClock.pause_enabled or not (event is InputEventKey) or not event.pressed or event.echo:
 		return

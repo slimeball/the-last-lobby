@@ -1,66 +1,66 @@
 {
   "data": "official",
   "f2_lobby_round_trip_before_elevator": {
-    "avg_minutes": 5.72,
-    "max_minutes": 10.29,
-    "min_minutes": 2.62,
-    "over_5_min": 1,
+    "avg_minutes": 1.03,
+    "max_minutes": 1.62,
+    "min_minutes": 0.71,
+    "over_5_min": 0,
     "seconds": [
-      157,
-      617.5,
-      255
+      45.5,
+      97,
+      42.5
     ],
-    "theory_minutes": 1.1,
+    "theory_minutes": 0.28,
     "theory_tiles": 33,
     "trips": 3
   },
-  "final_population": 8,
+  "final_population": 7,
   "lore": 15,
-  "max_stall_seconds": 294,
-  "member_deaths": 0,
+  "max_stall_seconds": 398,
+  "member_deaths": 1,
   "min_minutes": {
     "B1": 9,
     "F1": 8,
     "F2": 11
   },
   "own_minutes": {
-    "B1": 9.39,
-    "F1": 8.97,
-    "F2": 15.42
+    "B1": 3.06,
+    "F1": 3.97,
+    "F2": 13.01
   },
-  "peak_population": 8,
+  "peak_population": 7,
   "seed": 12345,
   "sim_seconds": 7200,
   "stages": {
     "B1_boss": {
-      "minutes": 48.03,
-      "population": 8,
-      "seconds": 2881.5
+      "minutes": 34.54,
+      "population": 6,
+      "seconds": 2072.5
     },
     "B1_clear": {
-      "minutes": 48.31,
-      "population": 8,
-      "seconds": 2898.5
+      "minutes": 34.57,
+      "population": 6,
+      "seconds": 2074
     },
     "F1_boss": {
-      "minutes": 21.2,
+      "minutes": 18.44,
       "population": 6,
-      "seconds": 1272
+      "seconds": 1106.5
     },
     "F1_clear": {
-      "minutes": 23.5,
+      "minutes": 18.5,
       "population": 6,
-      "seconds": 1410
+      "seconds": 1110
     },
     "F2_boss": {
-      "minutes": 30.47,
-      "population": 7,
-      "seconds": 1828
+      "minutes": 24.66,
+      "population": 5,
+      "seconds": 1479.5
     },
     "F2_clear": {
-      "minutes": 38.92,
+      "minutes": 31.51,
       "population": 7,
-      "seconds": 2335
+      "seconds": 1890.5
     },
     "P1": {
       "minutes": 1.51,
@@ -78,61 +78,63 @@
       "seconds": 872
     },
     "P4": {
-      "minutes": 22.32,
+      "minutes": 18.5,
       "population": 6,
-      "seconds": 1339
+      "seconds": 1110
     },
     "P5": {
-      "minutes": 30.91,
-      "population": 7,
-      "seconds": 1854.5
+      "minutes": 24.68,
+      "population": 5,
+      "seconds": 1481
     },
     "P6": {
-      "minutes": 48.03,
-      "population": 8,
-      "seconds": 2881.5
+      "minutes": 37.17,
+      "population": 7,
+      "seconds": 2230.5
     },
     "RADIO": {
-      "minutes": 47.01,
-      "population": 8,
-      "seconds": 2820.5
+      "minutes": 37.17,
+      "population": 7,
+      "seconds": 2230.5
     }
   },
-  "stall_started_at": 2040.5,
+  "stall_started_at": 1492,
+  "stall_state": "开始时 gen=Lv2 队伍Lv2 scrap=13 parts=7 chem=5 food=73 water=20 meds=2 battery=7 探险中=true 默认携带={ \"food\": 38, \"water\": 38 } 背包格=16；现在 gen=Lv2 队伍Lv2 scrap=11 parts=5 chem=15 food=64 water=12 meds=3 battery=7 探险中=true 默认携带={ \"food\": 54, \"water\": 54 } 背包格=26",
   "starve_wipes_on_way_home": 0,
   "trips": 7,
   "trips_home_per_floor": {
     "b1": {
-      "avg_minutes": 5.2,
-      "max_minutes": 6.15,
-      "min_minutes": 4.25,
+      "avg_minutes": 0.83,
+      "max_minutes": 1.21,
+      "min_minutes": 0.57,
       "seconds": [
-        255,
-        369
+        42.5,
+        72.5,
+        34.5
       ],
-      "trips_home": 2
+      "trips_home": 3
     },
     "f1": {
-      "avg_minutes": 5.3,
-      "max_minutes": 10.29,
-      "min_minutes": 2.62,
+      "avg_minutes": 0.84,
+      "max_minutes": 1.62,
+      "min_minutes": 0.49,
       "seconds": [
-        256.5,
-        303.5,
-        157,
-        617.5,
-        255
+        37,
+        29.5,
+        45.5,
+        97,
+        42.5
       ],
       "trips_home": 5
     },
     "f2": {
-      "avg_minutes": 5.72,
-      "max_minutes": 10.29,
-      "min_minutes": 2.62,
+      "avg_minutes": 1.03,
+      "max_minutes": 1.62,
+      "min_minutes": 0.71,
       "seconds": [
-        157,
-        617.5,
-        255
+        45.5,
+        97,
+        42.5
       ],
       "trips_home": 3
     }

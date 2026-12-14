@@ -96,8 +96,8 @@ func default_expedition() -> Dictionary:
 		"team_level": 1,
 		"combat": {},
 		"pending_event": "",
-		"plan": {"members": 0, "supplies": {}, "start": ""},
-		"pos": [], "fog": {}, "caches": {}, "tiles": 0, "stats": {}, "walk": {}, "search": {}, "resume": {}, "trip_starved": false,
+		"plan": {"members": 0, "supplies": {}, "start": "", "auto": true},
+		"pos": [], "fog": {}, "caches": {}, "remains": {}, "tiles": 0, "stats": {}, "walk": {}, "search": {}, "resume": {}, "trip_starved": false,
 		"hero": {
 			"hp": armor_max_hp("clothes"),
 			"armor": "clothes",

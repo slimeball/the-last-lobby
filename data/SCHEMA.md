@@ -110,3 +110,16 @@
 - 存档新增 expedition 字段：pos [x,y]、fog、caches、tiles（本趟走过的格数）、walk {path:[[floor,x,y]...], t, dur, then, home}、resume（被战斗打断的行进）、world_seed、stats（trips / trips_returned / trips_wiped / trips_starved / trips_out_of_supply / member_deaths / home_food_sum / home_food_min / home_water_sum / home_water_min）、trip_starved；房间状态新增 defeated（敌人已打完、还没搜索）。
 - 旧存档（没有 fog 字段）：走过的房间中心周围点亮，当前队伍放在当前房间中心格，旧的 walk {to} 转成走向该房间中心的格子路径，散点按种子补生成。
 - `config.objectives`、`time_controls` 见阶段 4。
+
+## 阶段 6：玩家试玩反馈（2026-12-14）
+- 计时键（策划改值，代码只读）：`world_map.tile_seconds` 0.5（原 2）、`world_map.caches.search_seconds` 1（原 5）、`team.move_seconds` 0.5（原 8）、`team.room_search_seconds` 1（原 15）、`team.search_seconds_per_loot_slot` 0.5（原 10）。
+- `world_map.path_cancel` ["click_other_tile", "any_wasd_or_arrow"]：行进中点别的格子，从当前这一步走完后改道；包含 any_wasd_or_arrow 时，方向键 / WASD 取消剩余路径并只走一格。缺省按两项都开。
+- `world_map.remains`：团灭 / 饿死时在倒下的格子留下"遗骸"（地图标记 team_remains / team_remains_looted，音效 cache_open）。
+  - `on_any_wipe` true：任何团灭都留；背包是空的不留（代码假设）。`drops` "whole_backpack"、`at` "wipe_tile"、`marker` "remains" 目前只有这一种写法。
+  - `pickup_seconds`：站在遗骸格上点“取回遗骸”的读条秒数；一次取走背包装得下的全部，装不下的留在遗骸里（可再取）。
+  - `per_floor_max`：每层最多几处；`replace_older` true 时新的顶掉旧的，false 时新的并入旧的那一处（代码假设）。
+  - `members_revive` false：队员死了就是死了，取回遗骸只拿东西。
+- `expedition_packing.default_carry` "round_trip_x<倍数>"：出发准备的默认携带量 = 目标楼层最远房间中心往返的步数 × 每步消耗（按队伍人数）× 倍数，向上取整。手动改过某项补给后，该趟不再自动覆盖（plan.auto=false；回家后恢复 true）。
+- `expedition_packing.warn_if_base_below_upkeep_seconds` 300：带走后仓库剩的食物 / 净水，不够留守的人撑这么多秒时在出发按钮上方警告。
+- 存档新增：`expedition.remains` {楼层: {x, y, pile, opened}}、`expedition.plan.auto`（bool）。旧存档缺键时自动补。
+- 岗位 tooltip：数据里没有的信息一律从 jobs.json 现算（每人每 `tick_seconds` 秒的产出 / 消耗、multiplier_from、解锁条件）。可选键 `effect_text` {效果键: 文字}：给非产出类效果（如守卫的 raid_loss_reduction）写一句人话；缺了就不显示那一行。**目前 guard 缺 effect_text**。

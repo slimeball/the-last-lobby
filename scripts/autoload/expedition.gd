@@ -170,7 +170,7 @@ func deepest_reachable_floor() -> String:
 
 func plan() -> Dictionary:
 	if not ex().has("plan"):
-		ex()["plan"] = {"members": 0, "supplies": {}, "start": ""}
+		ex()["plan"] = {"members": 0, "supplies": {}, "start": "", "auto": true}
 	return ex()["plan"]
 
 
@@ -216,9 +216,16 @@ func member_cap() -> int:
 
 func set_plan_members(n: int) -> void:
 	plan()["members"] = clampi(n, 0, member_cap())
+	plan_apply_default()
 
 
+## 玩家手动改了带的东西：之后不再自动套用默认带量，直到下一趟结束。
 func set_plan_supply(res_id: String, n: int) -> void:
+	plan()["auto"] = false
+	_set_supply(res_id, n)
+
+
+func _set_supply(res_id: String, n: int) -> void:
 	var s: Dictionary = plan()["supplies"]
 	var others := slots_of(s) - slots_of_amount(res_id, float(s.get(res_id, 0)))
 	var room := (capacity() - others) * stack_size(res_id)
@@ -227,6 +234,59 @@ func set_plan_supply(res_id: String, n: int) -> void:
 		s.erase(res_id)
 	else:
 		s[res_id] = n
+
+
+## ---- 出发前的默认带量（config.expedition_packing） ----
+func packing_cfg() -> Dictionary:
+	var c = DataDB.cfg("expedition_packing", {})
+	return c if c is Dictionary else {}
+
+
+## default_carry = "round_trip_x<倍数>"：往返格数 = 2 × 从出发点走到目标楼层最远房间中心的步数，按 tiles_per_supply_step 向上取整成"步"，
+## 每步消耗 = 当前人数的 move_cost；结果 × 倍数向上取整。格式认不出来时返回 {}（不套默认）。
+func carry_default() -> Dictionary:
+	var spec := str(packing_cfg().get("default_carry", ""))
+	if not spec.begins_with("round_trip_x"):
+		return {}
+	var mult := float(spec.substr("round_trip_x".length()))
+	var f := plan_floor()
+	var start := plan_start()
+	var dist := tile_distances(DataDB.room_floor(start), room_center(start))
+	var far := 0
+	for r in DataDB.map(f).get("rooms", []):
+		far = maxi(far, int(dist.get(_key(f, room_center(str(r["id"]))), 0)))
+	var steps := int(ceil(float(2 * far) / float(tiles_per_step())))
+	var mc := move_cost_for(1 + int(plan()["members"]))
+	var out := {}
+	for k in mc:
+		out[k] = int(ceil(float(mc[k]) * float(steps) * mult - 0.0001))
+	return out
+
+
+## 没手动改过时，把食物 / 净水设成默认带量（受仓库存量和背包格数限制）。
+func plan_apply_default() -> void:
+	if not bool(plan().get("auto", true)):
+		return
+	var d := carry_default()
+	for k in d:
+		_set_supply(str(k), int(d[k]))
+
+
+## 出发后留在基地的人，仓库里剩的食物 / 净水撑不到 expedition_packing.warn_if_base_below_upkeep_seconds 时给出警告文字。
+func packing_warnings() -> Array:
+	var out := []
+	var secs := float(packing_cfg().get("warn_if_base_below_upkeep_seconds", 0))
+	var upkeep = DataDB.cfg("base_upkeep_per_survivor_per_tick", {})
+	if secs <= 0.0 or not (upkeep is Dictionary):
+		return out
+	var eaters := maxi(0, GameState.at_base() - int(plan()["members"]))
+	var ticks := secs / TickClock.tick_seconds
+	for id in upkeep:
+		var need := float(upkeep[id]) * float(eaters) * ticks
+		var left := floorf(GameState.res(str(id))) - float(plan()["supplies"].get(id, 0))
+		if left + 0.0001 < need:
+			out.append("带走后仓库只剩%s %s，留守的 %d 人撑不到 %d 分钟（需要 %s）" % [DataDB.display_name(str(id)), GameState._fmt(maxf(0.0, left)), eaters, int(secs / 60.0), GameState._fmt(ceilf(need))])
+	return out
 
 
 func capacity() -> int:
@@ -451,7 +511,9 @@ func wipe() -> void:
 	var w = DataDB.cfg("on_team_wipe", {})
 	if not (w is Dictionary):
 		w = {}
+	var left := false
 	if bool(w.get("lose_backpack", true)):
+		left = _leave_remains(backpack().duplicate())
 		ex()["backpack"] = {}
 	ex()["hero"]["hp"] = float(w.get("hero_hp", 1))
 	ex()["combat"] = {}
@@ -464,7 +526,7 @@ func wipe() -> void:
 	ex()["floor"] = ""
 	ex()["room"] = ""
 	ex()["pending_event"] = ""
-	GameState.add_log("你在大厅醒来，是幸存者们把你拖了回来。背包里的东西全丢了。")
+	GameState.add_log("你在大厅醒来，是幸存者们把你拖了回来。" + ("背包留在了倒下的地方（遗骸），可以回去取。" if left else "背包里的东西全丢了。"))
 	AssetDB.play_music("lobby")
 
 
@@ -661,6 +723,9 @@ func pick_lore(n: int) -> void:
 func pile() -> Dictionary:
 	if not active():
 		return {}
+	var rm := current_remains()
+	if not rm.is_empty() and bool(rm["opened"]) and not (rm["pile"] as Dictionary).is_empty():
+		return rm["pile"]
 	var c := current_cache()
 	if not c.is_empty():
 		return c["pile"]
@@ -1357,6 +1422,23 @@ func tile_path(f: String, v: Vector2i, goals: Dictionary, revealed_only: bool) -
 	return path
 
 
+## 从一格出发到所有可走格的最短步数（广度优先，一次算完；key 同 _key）。
+func tile_distances(f: String, v: Vector2i) -> Dictionary:
+	var dist := {_key(f, v): 0}
+	var q := [[f, v]]
+	var i := 0
+	while i < q.size():
+		var c: Array = q[i]
+		i += 1
+		var d: int = dist[_key(str(c[0]), c[1])]
+		for n in tile_neighbors(str(c[0]), c[1]):
+			var k := _key(str(n[0]), n[1])
+			if not dist.has(k):
+				dist[k] = d + 1
+				q.append(n)
+	return dist
+
+
 # ---- 迷雾 ----
 func _fog_str(f: String) -> String:
 	if not (ex().get("fog") is Dictionary):
@@ -1468,6 +1550,77 @@ func search_cache() -> bool:
 	return true
 
 
+# ---- 队伍遗骸（config.world_map.remains）：任何一次全灭，整个背包留在倒下的那一格 ----
+func remains_cfg() -> Dictionary:
+	var r = wm_cfg().get("remains", {})
+	return r if r is Dictionary else {}
+
+
+## expedition.remains[floor] = {x, y, pile, opened}；每层只保留一份。
+func remains_map() -> Dictionary:
+	if not (ex().get("remains") is Dictionary):
+		ex()["remains"] = {}
+	return ex()["remains"]
+
+
+func remains_on(f: String) -> Dictionary:
+	var r = remains_map().get(f, {})
+	return r if r is Dictionary else {}
+
+
+func remains_at(f: String, v: Vector2i) -> Dictionary:
+	var r := remains_on(f)
+	if not r.is_empty() and int(r["x"]) == v.x and int(r["y"]) == v.y:
+		return r
+	return {}
+
+
+func current_remains() -> Dictionary:
+	if not active():
+		return {}
+	return remains_at(str(ex()["floor"]), pos())
+
+
+## 取回过、而且已经拿空 → 显示 team_remains_looted
+func remains_looted(r: Dictionary) -> bool:
+	return bool(r.get("opened", false)) and (r["pile"] as Dictionary).is_empty()
+
+
+## 全灭时调用（背包清空之前）。remains.replace_older = true：本层旧遗骸直接被新的取代；false：新的物资并入旧遗骸那一格。
+## 背包是空的不留遗骸（也不会顶掉旧的）。返回是否留下了遗骸。
+func _leave_remains(items: Dictionary) -> bool:
+	var rc := remains_cfg()
+	if not bool(rc.get("on_any_wipe", false)) or items.is_empty():
+		return false
+	var f := str(ex().get("floor", ""))
+	if f == "" or not (ex().get("pos") is Array) or (ex()["pos"] as Array).size() != 2:
+		return false
+	var old := remains_on(f)
+	if not old.is_empty() and not bool(rc.get("replace_older", true)):
+		for k in items:
+			old["pile"][k] = float(old["pile"].get(k, 0)) + float(items[k])
+		old["opened"] = false
+		return true
+	var v := pos()
+	remains_map()[f] = {"x": v.x, "y": v.y, "pile": items, "opened": false}
+	return true
+
+
+func can_search_remains() -> bool:
+	var r := current_remains()
+	return not r.is_empty() and not bool(r["opened"]) and not busy() and not in_combat() and str(ex().get("pending_event", "")) == ""
+
+
+## 取回遗骸：config.world_map.remains.pickup_seconds 秒后，物资按"地上物资"的规则进背包，放不下的留在原地。
+func search_remains() -> bool:
+	if not can_search_remains():
+		return false
+	ex()["search"] = {"remains": true, "floor": str(ex()["floor"]), "t": 0.0, "dur": maxf(0.0, float(remains_cfg().get("pickup_seconds", 0)))}
+	if float(ex()["search"]["dur"]) <= 0.0:
+		_finish_search()
+	return true
+
+
 # ---- 移动 ----
 func _start_walk(path: Array, then_do: String, home: bool) -> bool:
 	if path.is_empty():
@@ -1493,19 +1646,64 @@ func path_to_tile(f: String, v: Vector2i) -> Array:
 
 
 func walk_to(f: String, v: Vector2i) -> bool:
+	if can_redirect() and _path_cancel("click_other_tile"):
+		return _redirect_to(f, v)
 	if not can_walk():
 		return false
 	return _start_walk(path_to_tile(f, v), "", false)
 
 
-## 方向键 / WASD：走一格
+## 方向键 / WASD：走一格；正在走路径时（config.world_map.path_cancel 含 any_wasd_or_arrow）先取消当前路径再走这一格
 func step_dir(d: Vector2i) -> bool:
+	if can_redirect() and _path_cancel("any_wasd_or_arrow"):
+		var wp := walk_path()
+		var tf := str(wp[0][0])
+		var t := Vector2i(int(wp[0][1]), int(wp[0][2]))
+		if not passable(tf, t + d):
+			cancel_walk()
+			return false
+		return _replace_path([wp[0], [tf, t.x + d.x, t.y + d.y]])
 	if not can_walk():
 		return false
 	var f := str(ex()["floor"])
 	if not passable(f, pos() + d):
 		return false
 	return _start_walk([[f, pos().x + d.x, pos().y + d.y]], "", false)
+
+
+## config.world_map.path_cancel：哪些操作能取消正在走的路径（click_other_tile / any_wasd_or_arrow）。
+func _path_cancel(what: String) -> bool:
+	var pc = wm_cfg().get("path_cancel", [])
+	return pc is Array and (pc as Array).has(what)
+
+
+func can_redirect() -> bool:
+	return is_walking() and not in_combat() and str(ex().get("pending_event", "")) == ""
+
+
+## 走路时点了别的格子：先走完脚下这一格（保留进度），再从那里走新路径；点的就是当前终点则不动。
+func _redirect_to(f: String, v: Vector2i) -> bool:
+	var wp := walk_path()
+	var last: Array = wp[wp.size() - 1]
+	if str(last[0]) == f and int(last[1]) == v.x and int(last[2]) == v.y and str(ex()["walk"].get("then", "")) == "":
+		return false
+	if not passable(f, v) or not is_revealed(f, v):
+		return false
+	var tf := str(wp[0][0])
+	var t := Vector2i(int(wp[0][1]), int(wp[0][2]))
+	var rest := [] if (tf == f and t == v) else tile_path(tf, t, {_key(f, v): true}, true)
+	if rest.is_empty() and not (tf == f and t == v):
+		return false
+	return _replace_path([wp[0]] + rest)
+
+
+func _replace_path(path: Array) -> bool:
+	var w: Dictionary = ex()["walk"]
+	w["path"] = path
+	w["then"] = ""
+	w["home"] = false
+	ex()["resume"] = {}
+	return true
 
 
 ## 取消：走完当前这一格就停下
@@ -1660,7 +1858,22 @@ func search_room() -> bool:
 func _finish_search() -> void:
 	var sr: Dictionary = ex()["search"]
 	ex()["search"] = {}
-	if sr.has("cache"):
+	if sr.has("remains"):
+		var rm := remains_on(str(sr["floor"]))
+		if rm.is_empty():
+			return
+		rm["opened"] = true
+		AssetDB.play_sfx("cache_open")
+		var before: Dictionary = (rm["pile"] as Dictionary).duplicate()
+		take_all()
+		var got := {}
+		for k in before:
+			var n := float(before[k]) - float(rm["pile"].get(k, 0))
+			if n > 0.0:
+				got[k] = n
+		GameState.add_log("取回了遗骸里的东西：%s。%s" % [GameState.format_cost(got) if not got.is_empty() else "什么也没拿到",
+			"（背包放不下的留在原地）" if not (rm["pile"] as Dictionary).is_empty() else ""])
+	elif sr.has("cache"):
 		var c: Dictionary = caches(str(sr["floor"]))[int(sr["cache"])]
 		c["opened"] = true
 		c["pile"] = (c["loot"] as Dictionary).duplicate()
@@ -1703,6 +1916,7 @@ func _end_trip(kind: String) -> void:
 	ex()["resume"] = {}
 	ex()["search"] = {}
 	ex()["pos"] = []
+	plan()["auto"] = true   # 下一趟重新按默认带量
 
 
 ## 死在外面（补给耗尽，config.world_map.on_starve_wipe）：带出去的队员全部永久死亡、背包清空、主角 hero_hp 回到大厅
@@ -1714,7 +1928,9 @@ func starve_wipe() -> void:
 			_member_dies(m, false)
 	if not bool(w.get("all_members_die", true)):
 		_restore_team_jobs()
+	var left := false
 	if bool(w.get("lose_backpack", true)):
+		left = _leave_remains(backpack().duplicate())
 		ex()["backpack"] = {}
 	ex()["hero"]["hp"] = float(w.get("hero_hp", 1))
 	ex()["combat"] = {}
@@ -1724,7 +1940,7 @@ func starve_wipe() -> void:
 	ex()["floor"] = ""
 	ex()["room"] = ""
 	ex()["pending_event"] = ""
-	GameState.add_log("补给耗尽，你倒在了回来的路上。醒来时已经在大厅，跟你出去的人一个也没有回来。")
+	GameState.add_log("补给耗尽，你倒在了回来的路上。醒来时已经在大厅，跟你出去的人一个也没有回来。" + ("背包留在了倒下的地方（遗骸）。" if left else ""))
 	AssetDB.play_music("lobby")
 
 
@@ -1735,7 +1951,7 @@ func migrate_world(old_save: bool = false) -> void:
 		e["world_seed"] = str(hash(JSON.stringify(e.get("maps", {}))))
 	e["world_seed"] = str(e["world_seed"])
 	var fresh_fog: bool = old_save or not (e.get("fog") is Dictionary)
-	for k in ["fog", "caches", "stats", "walk", "search", "resume"]:
+	for k in ["fog", "caches", "stats", "walk", "search", "resume", "remains"]:
 		if not (e.get(k) is Dictionary):
 			e[k] = {}
 	e["tiles"] = int(e.get("tiles", 0))
@@ -1749,6 +1965,15 @@ func migrate_world(old_save: bool = false) -> void:
 		for c in e["caches"][f]:
 			c["x"] = int(c["x"])
 			c["y"] = int(c["y"])
+	for f in e["remains"]:
+		var rm: Dictionary = e["remains"][f]
+		if rm.is_empty():
+			continue
+		rm["x"] = int(rm["x"])
+		rm["y"] = int(rm["y"])
+		rm["opened"] = bool(rm.get("opened", false))
+		if not (rm.get("pile") is Dictionary):
+			rm["pile"] = {}
 	if active():
 		if not (e.get("pos") is Array) or (e["pos"] as Array).size() != 2:
 			e["pos"] = [room_center(str(e["room"])).x, room_center(str(e["room"])).y]

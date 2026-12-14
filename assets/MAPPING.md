@@ -242,3 +242,6 @@ Note: purifier exists both as a building (净水器) and a job (净水员); the 
 Music files are not loop-trimmed: enable Loop on import for lobby_ambient / exploration / boss_battle (ending_hopeful plays once).
 Font: use at 12 / 24 / 36 px with antialiasing off (Godot: FontFile -> Antialiasing None, Subpixel positioning Disabled, Hinting None).
 Palette: bg #0c1416, panel #101b1d, border #3f7f78, accent/text #a8f0e0, danger #b02a2a, ok #6fd38a.
+
+| tile | tile/team_remains | 探险队遗骸 | res://assets/tiles/map/team_remains.png |
+| tile | tile/team_remains_looted | 探险队遗骸（已取回） | res://assets/tiles/map/team_remains_looted.png |

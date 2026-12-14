@@ -2,66 +2,66 @@
   {
     "data": "official",
     "f2_lobby_round_trip_before_elevator": {
-      "avg_minutes": 5.72,
-      "max_minutes": 10.29,
-      "min_minutes": 2.62,
-      "over_5_min": 1,
+      "avg_minutes": 1.03,
+      "max_minutes": 1.62,
+      "min_minutes": 0.71,
+      "over_5_min": 0,
       "seconds": [
-        157,
-        617.5,
-        255
+        45.5,
+        97,
+        42.5
       ],
-      "theory_minutes": 1.1,
+      "theory_minutes": 0.28,
       "theory_tiles": 33,
       "trips": 3
     },
-    "final_population": 8,
+    "final_population": 7,
     "lore": 15,
-    "max_stall_seconds": 294,
-    "member_deaths": 0,
+    "max_stall_seconds": 398,
+    "member_deaths": 1,
     "min_minutes": {
       "B1": 9,
       "F1": 8,
       "F2": 11
     },
     "own_minutes": {
-      "B1": 9.39,
-      "F1": 8.97,
-      "F2": 15.42
+      "B1": 3.06,
+      "F1": 3.97,
+      "F2": 13.01
     },
-    "peak_population": 8,
+    "peak_population": 7,
     "seed": 12345,
     "sim_seconds": 7200,
     "stages": {
       "B1_boss": {
-        "minutes": 48.03,
-        "population": 8,
-        "seconds": 2881.5
+        "minutes": 34.54,
+        "population": 6,
+        "seconds": 2072.5
       },
       "B1_clear": {
-        "minutes": 48.31,
-        "population": 8,
-        "seconds": 2898.5
+        "minutes": 34.57,
+        "population": 6,
+        "seconds": 2074
       },
       "F1_boss": {
-        "minutes": 21.2,
+        "minutes": 18.44,
         "population": 6,
-        "seconds": 1272
+        "seconds": 1106.5
       },
       "F1_clear": {
-        "minutes": 23.5,
+        "minutes": 18.5,
         "population": 6,
-        "seconds": 1410
+        "seconds": 1110
       },
       "F2_boss": {
-        "minutes": 30.47,
-        "population": 7,
-        "seconds": 1828
+        "minutes": 24.66,
+        "population": 5,
+        "seconds": 1479.5
       },
       "F2_clear": {
-        "minutes": 38.92,
+        "minutes": 31.51,
         "population": 7,
-        "seconds": 2335
+        "seconds": 1890.5
       },
       "P1": {
         "minutes": 1.51,
@@ -79,61 +79,63 @@
         "seconds": 872
       },
       "P4": {
-        "minutes": 22.32,
+        "minutes": 18.5,
         "population": 6,
-        "seconds": 1339
+        "seconds": 1110
       },
       "P5": {
-        "minutes": 30.91,
-        "population": 7,
-        "seconds": 1854.5
+        "minutes": 24.68,
+        "population": 5,
+        "seconds": 1481
       },
       "P6": {
-        "minutes": 48.03,
-        "population": 8,
-        "seconds": 2881.5
+        "minutes": 37.17,
+        "population": 7,
+        "seconds": 2230.5
       },
       "RADIO": {
-        "minutes": 47.01,
-        "population": 8,
-        "seconds": 2820.5
+        "minutes": 37.17,
+        "population": 7,
+        "seconds": 2230.5
       }
     },
-    "stall_started_at": 2040.5,
+    "stall_started_at": 1492,
+    "stall_state": "开始时 gen=Lv2 队伍Lv2 scrap=13 parts=7 chem=5 food=73 water=20 meds=2 battery=7 探险中=true 默认携带={ \"food\": 38, \"water\": 38 } 背包格=16；现在 gen=Lv2 队伍Lv2 scrap=11 parts=5 chem=15 food=64 water=12 meds=3 battery=7 探险中=true 默认携带={ \"food\": 54, \"water\": 54 } 背包格=26",
     "starve_wipes_on_way_home": 0,
     "trips": 7,
     "trips_home_per_floor": {
       "b1": {
-        "avg_minutes": 5.2,
-        "max_minutes": 6.15,
-        "min_minutes": 4.25,
+        "avg_minutes": 0.83,
+        "max_minutes": 1.21,
+        "min_minutes": 0.57,
         "seconds": [
-          255,
-          369
+          42.5,
+          72.5,
+          34.5
         ],
-        "trips_home": 2
+        "trips_home": 3
       },
       "f1": {
-        "avg_minutes": 5.3,
-        "max_minutes": 10.29,
-        "min_minutes": 2.62,
+        "avg_minutes": 0.84,
+        "max_minutes": 1.62,
+        "min_minutes": 0.49,
         "seconds": [
-          256.5,
-          303.5,
-          157,
-          617.5,
-          255
+          37,
+          29.5,
+          45.5,
+          97,
+          42.5
         ],
         "trips_home": 5
       },
       "f2": {
-        "avg_minutes": 5.72,
-        "max_minutes": 10.29,
-        "min_minutes": 2.62,
+        "avg_minutes": 1.03,
+        "max_minutes": 1.62,
+        "min_minutes": 0.71,
         "seconds": [
-          157,
-          617.5,
-          255
+          45.5,
+          97,
+          42.5
         ],
         "trips_home": 3
       }
@@ -144,23 +146,22 @@
   {
     "data": "official",
     "f2_lobby_round_trip_before_elevator": {
-      "avg_minutes": 4.8,
-      "max_minutes": 5.76,
-      "min_minutes": 3.53,
-      "over_5_min": 2,
+      "avg_minutes": 0.98,
+      "max_minutes": 1.53,
+      "min_minutes": 0.66,
+      "over_5_min": 0,
       "seconds": [
-        340,
-        345.5,
-        211.5,
-        255
+        45.5,
+        92,
+        39.5
       ],
-      "theory_minutes": 1.1,
+      "theory_minutes": 0.28,
       "theory_tiles": 33,
-      "trips": 4
+      "trips": 3
     },
     "final_population": 6,
     "lore": 15,
-    "max_stall_seconds": 224,
+    "max_stall_seconds": 238.5,
     "member_deaths": 1,
     "min_minutes": {
       "B1": 9,
@@ -168,43 +169,43 @@
       "F2": 11
     },
     "own_minutes": {
-      "B1": 17.17,
-      "F1": 10.11,
-      "F2": 14.65
+      "B1": 3.41,
+      "F1": 3.41,
+      "F2": 9.82
     },
-    "peak_population": 7,
+    "peak_population": 6,
     "seed": 1,
     "sim_seconds": 7200,
     "stages": {
       "B1_boss": {
-        "minutes": 55.91,
+        "minutes": 30.88,
         "population": 6,
-        "seconds": 3354.5
+        "seconds": 1852.5
       },
       "B1_clear": {
-        "minutes": 56.18,
+        "minutes": 30.9,
         "population": 6,
-        "seconds": 3371
+        "seconds": 1854
       },
       "F1_boss": {
-        "minutes": 23.26,
+        "minutes": 17.61,
         "population": 5,
-        "seconds": 1395.5
+        "seconds": 1056.5
       },
       "F1_clear": {
-        "minutes": 24.37,
+        "minutes": 17.67,
         "population": 5,
-        "seconds": 1462
+        "seconds": 1060
       },
       "F2_boss": {
-        "minutes": 33.15,
+        "minutes": 22.19,
         "population": 5,
-        "seconds": 1989
+        "seconds": 1331.5
       },
       "F2_clear": {
-        "minutes": 39.02,
-        "population": 5,
-        "seconds": 2341
+        "minutes": 27.49,
+        "population": 6,
+        "seconds": 1649.5
       },
       "P1": {
         "minutes": 1.51,
@@ -222,70 +223,67 @@
         "seconds": 855.5
       },
       "P4": {
-        "minutes": 24.37,
+        "minutes": 17.67,
         "population": 5,
-        "seconds": 1462
+        "seconds": 1060
       },
       "P5": {
-        "minutes": 39.84,
+        "minutes": 23.51,
         "population": 5,
-        "seconds": 2390.5
+        "seconds": 1410.5
       },
       "P6": {
-        "minutes": 56.18,
+        "minutes": 33.17,
         "population": 6,
-        "seconds": 3370.5
+        "seconds": 1990.5
       },
       "RADIO": {
-        "minutes": 56.18,
+        "minutes": 33.17,
         "population": 6,
-        "seconds": 3370.5
+        "seconds": 1990.5
       }
     },
-    "stall_started_at": 2116.5,
+    "stall_started_at": 1410.5,
+    "stall_state": "开始时 gen=Lv2 队伍Lv2 scrap=46 parts=0 chem=15 food=74 water=37 meds=7 battery=8 探险中=false 默认携带={ \"food\": 54, \"water\": 54 } 背包格=16；现在 gen=Lv2 队伍Lv2 scrap=9 parts=3 chem=15 food=49 water=12 meds=5 battery=8 探险中=true 默认携带={ \"food\": 54, \"water\": 54 } 背包格=26",
     "starve_wipes_on_way_home": 0,
-    "trips": 13,
+    "trips": 9,
     "trips_home_per_floor": {
       "b1": {
-        "avg_minutes": 2.19,
-        "max_minutes": 4.25,
+        "avg_minutes": 0.69,
+        "max_minutes": 1.38,
+        "min_minutes": 0.17,
+        "seconds": [
+          39.5,
+          82.5,
+          10,
+          34.5
+        ],
+        "trips_home": 4
+      },
+      "f1": {
+        "avg_minutes": 0.74,
+        "max_minutes": 1.53,
         "min_minutes": 0.28,
         "seconds": [
-          255,
+          47,
+          24,
           17,
-          112,
-          131.5,
-          101,
-          170.5
+          45.5,
+          92,
+          39.5
         ],
         "trips_home": 6
       },
-      "f1": {
-        "avg_minutes": 4.28,
-        "max_minutes": 6.23,
-        "min_minutes": 1.93,
-        "seconds": [
-          374,
-          116,
-          154.5,
-          340,
-          345.5,
-          211.5,
-          255
-        ],
-        "trips_home": 7
-      },
       "f2": {
-        "avg_minutes": 4.8,
-        "max_minutes": 5.76,
-        "min_minutes": 3.53,
+        "avg_minutes": 0.98,
+        "max_minutes": 1.53,
+        "min_minutes": 0.66,
         "seconds": [
-          340,
-          345.5,
-          211.5,
-          255
+          45.5,
+          92,
+          39.5
         ],
-        "trips_home": 4
+        "trips_home": 3
       }
     },
     "trips_out_of_supply": 0,
@@ -294,23 +292,22 @@
   {
     "data": "official",
     "f2_lobby_round_trip_before_elevator": {
-      "avg_minutes": 5.06,
-      "max_minutes": 9.05,
-      "min_minutes": 3.08,
-      "over_5_min": 1,
+      "avg_minutes": 1.01,
+      "max_minutes": 1.55,
+      "min_minutes": 0.69,
+      "over_5_min": 0,
       "seconds": [
-        292,
-        543,
-        184.5,
-        196
+        46.5,
+        93,
+        41.5
       ],
-      "theory_minutes": 1.1,
+      "theory_minutes": 0.28,
       "theory_tiles": 33,
-      "trips": 4
+      "trips": 3
     },
-    "final_population": 8,
+    "final_population": 6,
     "lore": 15,
-    "max_stall_seconds": 176,
+    "max_stall_seconds": 409.5,
     "member_deaths": 1,
     "min_minutes": {
       "B1": 9,
@@ -318,43 +315,43 @@
       "F2": 11
     },
     "own_minutes": {
-      "B1": 14.79,
-      "F1": 9.73,
-      "F2": 12.97
+      "B1": 2.39,
+      "F1": 5.28,
+      "F2": 11.33
     },
-    "peak_population": 8,
+    "peak_population": 6,
     "seed": 777,
     "sim_seconds": 7200,
     "stages": {
       "B1_boss": {
-        "minutes": 48.46,
-        "population": 8,
-        "seconds": 2907.5
+        "minutes": 30.21,
+        "population": 5,
+        "seconds": 1812.5
       },
       "B1_clear": {
-        "minutes": 48.73,
-        "population": 8,
-        "seconds": 2924
+        "minutes": 30.23,
+        "population": 5,
+        "seconds": 1814
       },
       "F1_boss": {
-        "minutes": 19.86,
+        "minutes": 16.46,
         "population": 5,
-        "seconds": 1191.5
+        "seconds": 987.5
       },
       "F1_clear": {
-        "minutes": 20.98,
+        "minutes": 16.52,
         "population": 5,
-        "seconds": 1258.5
+        "seconds": 991
       },
       "F2_boss": {
-        "minutes": 28.87,
+        "minutes": 20.04,
         "population": 5,
-        "seconds": 1732
+        "seconds": 1202.5
       },
       "F2_clear": {
-        "minutes": 33.94,
-        "population": 7,
-        "seconds": 2036.5
+        "minutes": 27.84,
+        "population": 6,
+        "seconds": 1670.5
       },
       "P1": {
         "minutes": 1.51,
@@ -372,67 +369,65 @@
         "seconds": 674.5
       },
       "P4": {
-        "minutes": 20.98,
+        "minutes": 16.52,
         "population": 5,
-        "seconds": 1258.5
+        "seconds": 991
       },
       "P5": {
-        "minutes": 29.34,
+        "minutes": 21.01,
         "population": 5,
-        "seconds": 1760.5
+        "seconds": 1260.5
       },
       "P6": {
-        "minutes": 48.46,
-        "population": 8,
-        "seconds": 2907.5
+        "minutes": 35.51,
+        "population": 6,
+        "seconds": 2130.5
       },
       "RADIO": {
-        "minutes": 47.34,
-        "population": 8,
-        "seconds": 2840.5
+        "minutes": 35.51,
+        "population": 6,
+        "seconds": 2130.5
       }
     },
-    "stall_started_at": 1860,
+    "stall_started_at": 1260.5,
+    "stall_state": "开始时 gen=Lv2 队伍Lv2 scrap=34 parts=0 chem=15 food=87 water=37 meds=5 battery=8 探险中=false 默认携带={ \"food\": 54, \"water\": 54 } 背包格=16；现在 gen=Lv2 队伍Lv2 scrap=1 parts=2 chem=15 food=73 water=28 meds=2 battery=6 探险中=true 默认携带={ \"food\": 54, \"water\": 54 } 背包格=26",
     "starve_wipes_on_way_home": 0,
-    "trips": 10,
+    "trips": 7,
     "trips_home_per_floor": {
       "b1": {
-        "avg_minutes": 2.33,
-        "max_minutes": 3.44,
-        "min_minutes": 1.43,
+        "avg_minutes": 0.97,
+        "max_minutes": 1.64,
+        "min_minutes": 0.57,
         "seconds": [
-          196,
-          86,
-          117,
-          94.5,
-          206.5
+          41.5,
+          98.5,
+          34.5
         ],
-        "trips_home": 5
+        "trips_home": 3
       },
       "f1": {
-        "avg_minutes": 5.38,
-        "max_minutes": 9.05,
-        "min_minutes": 3.08,
+        "avg_minutes": 0.87,
+        "max_minutes": 1.55,
+        "min_minutes": 0.35,
         "seconds": [
-          398.5,
-          292,
-          543,
-          184.5,
-          196
+          60,
+          21,
+          46.5,
+          93,
+          41.5
         ],
         "trips_home": 5
       },
       "f2": {
-        "avg_minutes": 5.06,
-        "max_minutes": 9.05,
-        "min_minutes": 3.08,
+        "avg_minutes": 1.01,
+        "max_minutes": 1.55,
+        "min_minutes": 0.69,
         "seconds": [
-          292,
-          543,
-          184.5,
-          196
+          46.5,
+          93,
+          41.5
         ],
-        "trips_home": 4
+        "trips_home": 3
       }
     },
     "trips_out_of_supply": 0,
@@ -441,23 +436,22 @@
   {
     "data": "official",
     "f2_lobby_round_trip_before_elevator": {
-      "avg_minutes": 6.38,
-      "max_minutes": 7.66,
-      "min_minutes": 4.76,
-      "over_5_min": 3,
+      "avg_minutes": 0.98,
+      "max_minutes": 1.5,
+      "min_minutes": 0.69,
+      "over_5_min": 0,
       "seconds": [
-        367.5,
-        459.5,
-        417.5,
-        285.5
+        45.5,
+        90,
+        41.5
       ],
-      "theory_minutes": 1.1,
+      "theory_minutes": 0.28,
       "theory_tiles": 33,
-      "trips": 4
+      "trips": 3
     },
     "final_population": 7,
     "lore": 15,
-    "max_stall_seconds": 225.5,
+    "max_stall_seconds": 671,
     "member_deaths": 1,
     "min_minutes": {
       "B1": 9,
@@ -465,43 +459,43 @@
       "F2": 11
     },
     "own_minutes": {
-      "B1": 10.38,
-      "F1": 9.51,
-      "F2": 19.99
+      "B1": 5.74,
+      "F1": 4.77,
+      "F2": 17.83
     },
     "peak_population": 7,
     "seed": 20261213,
     "sim_seconds": 7200,
     "stages": {
       "B1_boss": {
-        "minutes": 53.83,
+        "minutes": 42.54,
         "population": 7,
-        "seconds": 3230
+        "seconds": 2552.5
       },
       "B1_clear": {
-        "minutes": 54.12,
+        "minutes": 42.57,
         "population": 7,
-        "seconds": 3247
+        "seconds": 2554
       },
       "F1_boss": {
-        "minutes": 22.63,
+        "minutes": 18.94,
         "population": 6,
-        "seconds": 1357.5
+        "seconds": 1136.5
       },
       "F1_clear": {
-        "minutes": 23.74,
+        "minutes": 19,
         "population": 6,
-        "seconds": 1424.5
+        "seconds": 1140
       },
       "F2_boss": {
-        "minutes": 42.78,
+        "minutes": 25.46,
         "population": 7,
-        "seconds": 2566.5
+        "seconds": 1527.5
       },
       "F2_clear": {
-        "minutes": 43.73,
+        "minutes": 36.83,
         "population": 7,
-        "seconds": 2624
+        "seconds": 2209.5
       },
       "P1": {
         "minutes": 1.51,
@@ -519,64 +513,67 @@
         "seconds": 854
       },
       "P4": {
-        "minutes": 23.74,
+        "minutes": 19,
         "population": 6,
-        "seconds": 1424.5
+        "seconds": 1140
       },
       "P5": {
-        "minutes": 43.22,
+        "minutes": 25.48,
         "population": 7,
-        "seconds": 2593
+        "seconds": 1529
       },
       "P6": {
-        "minutes": 53.83,
+        "minutes": 43.18,
         "population": 7,
-        "seconds": 3230
+        "seconds": 2590.5
       },
       "RADIO": {
-        "minutes": 52.18,
+        "minutes": 43.18,
         "population": 7,
-        "seconds": 3130.5
+        "seconds": 2590.5
       }
     },
-    "stall_started_at": 2191.5,
+    "stall_started_at": 1538,
+    "stall_state": "开始时 gen=Lv2 队伍Lv2 scrap=3 parts=1 chem=5 food=61 water=17 meds=4 battery=7 探险中=true 默认携带={ \"food\": 38, \"water\": 38 } 背包格=16；现在 gen=Lv2 队伍Lv2 scrap=4 parts=6 chem=15 food=49 water=11 meds=4 battery=8 探险中=true 默认携带={ \"food\": 54, \"water\": 54 } 背包格=26",
     "starve_wipes_on_way_home": 0,
-    "trips": 7,
+    "trips": 9,
     "trips_home_per_floor": {
       "b1": {
-        "avg_minutes": 5.88,
-        "max_minutes": 7,
-        "min_minutes": 4.76,
+        "avg_minutes": 0.55,
+        "max_minutes": 1.23,
+        "min_minutes": 0.08,
         "seconds": [
-          285.5,
-          420
+          41.5,
+          74,
+          5,
+          10,
+          34.5
         ],
-        "trips_home": 2
+        "trips_home": 5
       },
       "f1": {
-        "avg_minutes": 6.35,
-        "max_minutes": 7.66,
-        "min_minutes": 4.76,
+        "avg_minutes": 0.87,
+        "max_minutes": 1.5,
+        "min_minutes": 0.38,
         "seconds": [
-          375,
-          367.5,
-          459.5,
-          417.5,
-          285.5
+          62,
+          23,
+          45.5,
+          90,
+          41.5
         ],
         "trips_home": 5
       },
       "f2": {
-        "avg_minutes": 6.38,
-        "max_minutes": 7.66,
-        "min_minutes": 4.76,
+        "avg_minutes": 0.98,
+        "max_minutes": 1.5,
+        "min_minutes": 0.69,
         "seconds": [
-          367.5,
-          459.5,
-          417.5,
-          285.5
+          45.5,
+          90,
+          41.5
         ],
-        "trips_home": 4
+        "trips_home": 3
       }
     },
     "trips_out_of_supply": 0,

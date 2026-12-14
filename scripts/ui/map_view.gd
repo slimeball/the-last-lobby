@@ -101,6 +101,9 @@ func _draw() -> void:
 		var v := Vector2i(int(cc["x"]), int(cc["y"]))
 		if Expedition.is_revealed(f, v):
 			_put(v, "cache_%s%s" % [cc["kind"], "_opened" if bool(cc["opened"]) else ""])
+	var rm: Dictionary = Expedition.remains_on(f)
+	if not rm.is_empty() and Expedition.is_revealed(f, Vector2i(int(rm["x"]), int(rm["y"]))):
+		_put(Vector2i(int(rm["x"]), int(rm["y"])), "team_remains_looted" if Expedition.remains_looted(rm) else "team_remains")
 	if here:
 		for p in Expedition.walk_path():
 			if str(p[0]) == f:
@@ -143,10 +146,13 @@ func describe(v: Vector2i) -> String:
 		return "墙"
 	if Expedition.cache_at(f, v) >= 0:
 		name += "（散点%s）" % ("，已搜" if bool(Expedition.caches(f)[Expedition.cache_at(f, v)]["opened"]) else "")
+	var rm: Dictionary = Expedition.remains_at(f, v)
+	if not rm.is_empty():
+		name += "（遗骸，已取回）" if Expedition.remains_looted(rm) else "（遗骸）"
 	if not Expedition.active() or str(GameState.expedition.get("floor", "")) != f:
 		return name
 	var p: Array = Expedition.path_to_tile(f, v)
 	if p.is_empty():
 		return name + "：走不过去" if v != Expedition.pos() else name
 	var c: Dictionary = Expedition.cost_for_tiles(p.size())
-	return "%s：%d 格，约 %d 秒，消耗 %s" % [name, p.size(), int(p.size() * Expedition.tile_seconds()), GameState.format_cost(c) if not c.is_empty() and GameState.format_cost(c) != "" else "无"]
+	return "%s：%d 格，约 %s 秒，消耗 %s" % [name, p.size(), snappedf(p.size() * Expedition.tile_seconds(), 0.1), GameState.format_cost(c) if not c.is_empty() and GameState.format_cost(c) != "" else "无"]

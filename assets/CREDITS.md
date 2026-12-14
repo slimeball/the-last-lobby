@@ -116,3 +116,5 @@ License texts: `fonts/OFL.txt`, `licenses/CC0-1.0.txt`, `licenses/CC-BY-3.0.txt`
 - Fusion Pixel Font: OFL.txt and upstream licenses from the official GitHub release zip; README license table read. Ark Pixel alone was tried first but lacks common characters (药 警 拳 撬 …), Fusion covers them.
 - Nothing here was auditioned by ear (no audio device); sounds were chosen by name/description and checked for duration, peak and loudness only.
 - Rebuild scripts: /workspace/escape-assets/work/{build_synth.py,build_audio.py,build_ui.py,icons.json}.
+
+| tiles/map/team_remains.png, team_remains_looted.png | 探险队遗骸 | g-3 (original, scripted) | — | own work | — |

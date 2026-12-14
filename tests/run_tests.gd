@@ -57,6 +57,9 @@ func _process(_d: float):
 	test_pause_and_speed()
 	test_world_map()
 	test_starve_walk_wipe()
+	test_path_cancel()
+	test_remains()
+	test_packing_default()
 	if OS.get_environment("PACING_SEEDS") != "0":
 		test_baton_always()
 	print("")
@@ -407,10 +410,36 @@ func _text_fits(c: Control) -> String:
 	return ""
 
 
+## 控件超出了会裁剪它的容器（ScrollContainer / clip_contents）或窗口的左右边界 → 文字会被切掉。
+## 只比横向：纵向超出滚动容器是正常的滚动，由 check_ui_text 里的"整页不滚动"另外检查。
+func _outside_container(c: Control) -> String:
+	var r := c.get_global_rect()
+	if r.size.x <= 0.0 or r.size.y <= 0.0:
+		return ""
+	var vw := c.get_viewport_rect().size.x
+	if r.end.x > vw + 1.0:
+		return "右边超出窗口 %.0f px" % (r.end.x - vw)
+	var a: Node = c.get_parent()
+	while a != null and a is Control:
+		var ac := a as Control
+		if ac is ScrollContainer or ac.clip_contents:
+			var ar := ac.get_global_rect()
+			if r.end.x > ar.end.x + 1.0:
+				return "右边超出容器 %s %.0f px" % [ac.name, r.end.x - ar.end.x]
+			if r.position.x < ar.position.x - 1.0:
+				return "左边超出容器 %s %.0f px" % [ac.name, ar.position.x - r.position.x]
+			break
+		a = a.get_parent()
+	return ""
+
+
 func _walk_controls(n: Node, out: Array) -> void:
 	for ch in n.get_children():
 		if ch is Control and (ch as Control).is_visible_in_tree():
 			var c := ch as Control
+			var ov := _outside_container(c)
+			if ov != "":
+				out.append("%s 「%s」：%s" % [c.get_class(), (c as Button).text if c is Button else ((c as Label).text if c is Label else c.name), ov])
 			if c is Button or c is Label:
 				var why := _text_fits(c)
 				if why != "":
@@ -437,6 +466,20 @@ func test_ui_text_fits() -> void:
 	GS.craft("crowbar")
 	GS.add_resource("card_blue", 1)
 	GS.check_stages()
+	# 岗位 tooltip：每个岗位的产出 / 消耗数字、tick 秒数、解锁条件、额外效果都来自 jobs.json
+	for j in DB.rows("jobs"):
+		var tip: String = main._job_tip(str(j["id"]))
+		check(tip.contains(GS._fmt(TickClock_seconds())), "岗位 tooltip：%s 应写明 %s 秒" % [j["id"], GS._fmt(TickClock_seconds())])
+		var flows: Array = []
+		for m in j.get("modes", [j]):
+			flows.append(m.get("produce", {}))
+			flows.append(m.get("consume", {}))
+		for fl in flows:
+			for k in fl:
+				check(tip.contains(DB.display_name(str(k))) and tip.contains(GS._fmt(float(fl[k]))), "岗位 tooltip：%s 应含 %s %s（%s）" % [j["id"], k, fl[k], tip])
+		for k in j.get("effect", {}):
+			check(tip.contains(GS._fmt(float(j["effect"][k]) * 100.0)), "岗位 tooltip：%s 应含效果 %s" % [j["id"], k])
+		check(tip.contains("解锁条件"), "岗位 tooltip：%s 应有解锁条件" % j["id"])
 	for tab in ["lobby", "survivors", "explore", "lore"]:
 		main.current_tab = tab
 		main._refresh()
@@ -447,6 +490,10 @@ func test_ui_text_fits() -> void:
 		print("ui text check [", tab, "]: ", "OK" if bad.is_empty() else str(bad))
 	root.remove_child(main)
 	main.free()
+
+
+func TickClock_seconds() -> float:
+	return CLOCK.tick_seconds
 
 
 func test_team_weapon() -> void:
@@ -918,6 +965,8 @@ func test_playthrough(seconds: int, patched: bool, write_report: bool, seed: int
 	var t := 0.0
 	var dt := 0.5
 	var peak_pop := 0
+	var stall_start_snap := ""
+	var stall_snaps := ""
 	var last_progress := -1.0      # P3 之后最近一次“有进展”（清空新房间 / 击败首领 / 发电机升级 / 修好无线电）的时间
 	var max_stall := 0.0
 	var stall_at := 0.0
@@ -1014,9 +1063,11 @@ func test_playthrough(seconds: int, patched: bool, write_report: bool, seed: int
 				reached_pop[key] = GS.population
 		if progressed and last_progress >= 0.0:
 			last_progress = t
+			stall_start_snap = _stall_snap()
 		if last_progress >= 0.0 and not GS.stages.has("P6") and t - last_progress > max_stall:
 			max_stall = t - last_progress
 			stall_at = last_progress
+			stall_snaps = "开始时 " + stall_start_snap + "；现在 " + _stall_snap()
 		# 存档往返：探险途中、战斗中、每层第一次进入、结局之后
 		if EX.active() and not EX.in_combat() and not saved_mid:
 			saved_mid = true
@@ -1056,7 +1107,7 @@ func test_playthrough(seconds: int, patched: bool, write_report: bool, seed: int
 	wipes = int(wipe_box[0])
 	reached.erase("ENDING_SAVED")
 	var res := {"seed": seed, "seconds": seconds, "reached": reached, "reached_pop": reached_pop, "peak_pop": peak_pop,
-		"max_stall": max_stall, "stall_at": stall_at, "trips": trips, "wipes": wipes, "end_t": t,
+		"max_stall": max_stall, "stall_at": stall_at, "stall_snaps": stall_snaps, "trips": trips, "wipes": wipes, "end_t": t,
 		"home_food_min": int(EX.stats().get("home_food_min", -1)), "home_water_min": int(EX.stats().get("home_water_min", -1)),
 		"home_food_avg": float(EX.stats().get("home_food_sum", 0)) / maxf(1.0, float(EX.stats().get("trips_returned", 0))),
 		"home_water_avg": float(EX.stats().get("home_water_sum", 0)) / maxf(1.0, float(EX.stats().get("trips_returned", 0))),
@@ -1081,6 +1132,7 @@ func test_playthrough(seconds: int, patched: bool, write_report: bool, seed: int
 	if reached.has("P2") and reached["P2"] > pacing_threshold("p2_max_minutes", DEFAULT_P2_MAX_MINUTES) * 60:
 		problems.append("种子 %d：P0–P2 用了 %.0f 秒，超过上限" % [seed, reached["P2"]])
 	var stall_max := pacing_threshold("boss_stall_max_seconds", DEFAULT_BOSS_STALL_MAX_SECONDS)
+	printerr("卡关快照 种子 %d：%s" % [seed, stall_snaps])
 	if max_stall > stall_max:
 		problems.append("种子 %d：最长卡关 %.0f 秒（从 %.0f 秒起），超过上限 %.0f 秒" % [seed, max_stall, stall_at, stall_max])
 	for pair in [["F1", "f1_min_minutes", DEFAULT_F1_MIN_MINUTES], ["F2", "f2_min_minutes", 11.0], ["B1", "b1_min_minutes", 11.0]]:
@@ -1166,7 +1218,7 @@ func _pacing_json(res: Dictionary) -> Dictionary:
 		st[s] = {"seconds": res["reached"][s], "minutes": snappedf(float(res["reached"][s]) / 60.0, 0.01), "population": res["reached_pop"][s]} if res["reached"].has(s) else null
 	return {"seed": res["seed"], "sim_seconds": res["seconds"], "data": "official", "stages": st, "own_minutes": res["own"],
 		"min_minutes": {"F1": pacing_threshold("f1_min_minutes", DEFAULT_F1_MIN_MINUTES), "F2": pacing_threshold("f2_min_minutes", 11.0), "B1": pacing_threshold("b1_min_minutes", 11.0)},
-		"max_stall_seconds": res["max_stall"], "stall_started_at": res["stall_at"], "trips": res["trips"], "wipes": res["wipes"],
+		"max_stall_seconds": res["max_stall"], "stall_started_at": res["stall_at"], "stall_state": res["stall_snaps"], "trips": res["trips"], "wipes": res["wipes"],
 		"peak_population": res["peak_pop"], "final_population": res["pop"], "lore": res["lore"],
 		"starve_wipes_on_way_home": res.get("starved", 0), "trips_out_of_supply": res.get("out_of_supply", 0), "member_deaths": res.get("member_deaths", 0),
 		"f2_lobby_round_trip_before_elevator": rt_summary(res),
@@ -1407,6 +1459,14 @@ func bot_expedition(EX) -> void:
 		var per: int = EX.stack_size("food")
 		var each := mini(int(supply_slots * per / 2), int(minf(GS.res("food"), GS.res("water")) - reserve))
 		each = mini(each, 30 if deep == "f1" else 50)
+		# 新规则（config.expedition_packing.default_carry）：至少带默认往返量；带不够就先留在基地（以前会 1 秒一趟地空跑，把水耗光）
+		var pack_default: Dictionary = EX.carry_default()
+		var want := maxi(int(pack_default.get("food", 0)), int(pack_default.get("water", 0)))
+		var stock := int(minf(GS.res("food"), GS.res("water")) - reserve)
+		var slot_cap := int(supply_slots * per / 2)
+		if want > mini(stock, slot_cap):
+			return
+		each = maxi(each, want)
 		EX.set_plan_supply("meds", meds)
 		EX.set_plan_supply("ammo", ammo)
 		EX.set_plan_supply("battery", bat)
@@ -2291,3 +2351,150 @@ func test_starve_walk_wipe() -> void:
 	check(GS.has_item("card_blue"), "断补给走路：关键道具保留")
 	CLOCK.from_dict({})
 	print("starve walk wipe: done (members out %d, pop %d -> %d)" % [members_out, pop0, GS.population])
+
+
+## 新规则：走路途中 点别的格子 / 按方向键 取消当前路径（config.world_map.path_cancel）
+func test_path_cancel() -> void:
+	var EX = root.get_node("Expedition")
+	var wm: Dictionary = DB.cfg("world_map", {})
+	_wm_depart(0, 20, 20)
+	for v in EX._tiles["f1"].keys():
+		EX.reveal("f1", v)
+	var ts: float = EX.tile_seconds()
+	check(is_equal_approx(ts, float(wm.get("tile_seconds", ts))), "路径取消：tile_seconds 应来自 config")
+	var lc: Vector2i = EX.room_center(EX.lobby_id())
+	# 找两个够远的、方向不同的目标格
+	var far := []
+	for v in EX._tiles["f1"].keys():
+		if EX.passable("f1", v) and EX.path_to_tile("f1", v).size() >= 5:
+			far.append(v)
+	check(far.size() >= 2, "路径取消：应有足够远的格子")
+	var a: Vector2i = far[0]
+	var b: Vector2i = far[far.size() - 1]
+	check(EX.walk_to("f1", a) and EX.is_walking(), "路径取消：点击应开始走")
+	CLOCK.step(ts * 0.6)
+	var cfg_cancel: Array = wm.get("path_cancel", [])
+	if cfg_cancel.has("click_other_tile"):
+		check(EX.walk_to("f1", b), "路径取消：走路中点别的格子应改道")
+		var wp: Array = EX.walk_path()
+		check(int(wp[wp.size() - 1][1]) == b.x and int(wp[wp.size() - 1][2]) == b.y, "路径取消：新路径终点应是新点的格子")
+		check(EX.is_walking(), "路径取消：改道后继续走")
+	if cfg_cancel.has("any_wasd_or_arrow"):
+		var head: Array = EX.walk_path()[0]
+		var dir := Vector2i.ZERO
+		for d in EX.DIRS:
+			if EX.passable("f1", Vector2i(int(head[1]), int(head[2])) + d):
+				dir = d
+				break
+		check(EX.step_dir(dir), "路径取消：走路中按方向键应取消路径并走一格")
+		var wp2: Array = EX.walk_path()
+		check(wp2.size() == 2 and int(wp2[1][1]) == int(head[1]) + dir.x and int(wp2[1][2]) == int(head[2]) + dir.y, "路径取消：按键后只剩 当前格 + 一格（%s）" % str(wp2))
+	var guard := 0
+	while EX.is_walking() and guard < 100:
+		CLOCK.step(ts)
+		guard += 1
+	check(not EX.is_walking() and EX.pos() != lc, "路径取消：最后应停下")
+	# 补给规则不变：每 tiles_per_supply_step 格扣一次
+	var steps_paid: int = int(EX.ex()["tiles"]) / EX.tiles_per_step()
+	check(is_equal_approx(20.0 - EX.bag("food"), float(EX.move_cost().get("food", 0)) * steps_paid), "路径取消：补给仍按每 %d 格一次扣（走了 %d 格）" % [EX.tiles_per_step(), int(EX.ex()["tiles"])])
+	print("path cancel: done (tile_seconds=%s, path_cancel=%s)" % [ts, str(cfg_cancel)])
+
+
+## 新规则：任何一次全灭，整个背包留在倒下的那一格（config.world_map.remains）；每层只留最新的一份
+func test_remains() -> void:
+	var EX = root.get_node("Expedition")
+	var rc: Dictionary = DB.cfg("world_map", {}).get("remains", {})
+	check(bool(rc.get("on_any_wipe", false)) and float(rc.get("pickup_seconds", -1)) >= 0.0, "遗骸：config.world_map.remains 缺键")
+	var spots: Array = []
+	for c in EX.caches("f1"):
+		spots.append(Vector2i(int(c["x"]), int(c["y"])))
+	# 1) 战斗团灭
+	_wm_depart(1, 10, 10)
+	GS.expedition["backpack"]["scrap"] = 7.0
+	var spot1: Vector2i = spots[0]
+	GS.expedition["pos"] = [spot1.x, spot1.y]
+	GS.expedition["room"] = ""
+	var bag1: Dictionary = EX.backpack().duplicate()
+	EX.wipe()
+	var rm: Dictionary = EX.remains_on("f1")
+	check(not EX.active() and EX.backpack().is_empty(), "遗骸：全灭后回到大厅，背包清空")
+	check(not rm.is_empty() and int(rm["x"]) == spot1.x and int(rm["y"]) == spot1.y, "遗骸：应留在倒下的格子")
+	check(JSON.stringify(rm["pile"]) == JSON.stringify(bag1) and not bool(rm["opened"]), "遗骸：应装着整个背包（%s vs %s）" % [str(rm.get("pile")), str(bag1)])
+	roundtrip_check("遗骸留下后")
+	check(not EX.remains_looted(rm), "遗骸：还没取回，不算已取回")
+	# 2) 回去取：pickup_seconds 后进背包，放不下的留在原地
+	check(EX.set_plan_members(0) == null and EX.depart("f1"), "遗骸：应能再出发")
+	var got_food0: float = EX.bag("food")
+	GS.expedition["pos"] = [spot1.x, spot1.y]
+	GS.expedition["room"] = ""
+	check(EX.can_search_remains(), "遗骸：站在遗骸上应能取回")
+	var cap0: int = EX.capacity()
+	GS.expedition["backpack_slots"] = EX.slots_of(EX.backpack()) + 1   # 只剩 1 格空位
+	var ps: float = float(rc.get("pickup_seconds", 1))
+	check(EX.search_remains(), "遗骸：开始取回")
+	if ps > 0.0:
+		CLOCK.step(ps * 0.5)
+		check(not bool(EX.remains_on("f1")["opened"]), "遗骸：取回要 %s 秒" % ps)
+	CLOCK.step(ps)
+	rm = EX.remains_on("f1")
+	check(bool(rm["opened"]), "遗骸：时间到后已取回")
+	check(EX.slots_of(EX.backpack()) <= EX.capacity(), "遗骸：背包不超格")
+	check(not (rm["pile"] as Dictionary).is_empty() and not EX.remains_looted(rm), "遗骸：放不下的留在原地（%s）" % str(rm["pile"]))
+	check(not EX.pile().is_empty(), "遗骸：留下的东西能当地上物资拿")
+	GS.expedition["backpack_slots"] = cap0
+	EX.take_all()
+	check((EX.remains_on("f1")["pile"] as Dictionary).is_empty() and EX.remains_looted(EX.remains_on("f1")), "遗骸：拿空后显示为已取回")
+	roundtrip_check("遗骸取回后")
+	# 3) 补给耗尽的全灭也留；同一层新的取代旧的
+	GS.expedition["backpack"]["scrap"] = 4.0
+	var spot2: Vector2i = spots[1]
+	GS.expedition["pos"] = [spot2.x, spot2.y]
+	var bag2: Dictionary = EX.backpack().duplicate()
+	EX.starve_wipe()
+	rm = EX.remains_on("f1")
+	check(int(rm["x"]) == spot2.x and int(rm["y"]) == spot2.y and JSON.stringify(rm["pile"]) == JSON.stringify(bag2) and not bool(rm["opened"]), "遗骸：断补给全灭也留遗骸，且取代旧的（%s）" % str(rm))
+	check(EX.remains_map().size() == 1, "遗骸：每层只留一份")
+	# 4) 背包空的全灭不留、也不顶掉旧的
+	var kept_remains: Dictionary = EX.remains_map().duplicate(true)
+	_wm_depart(0, 0, 0)   # 会重置存档，旧遗骸要手动放回去
+	GS.expedition["remains"] = kept_remains
+	GS.expedition["pos"] = [spot1.x, spot1.y]
+	GS.expedition["room"] = ""
+	EX.wipe()
+	check(int(EX.remains_on("f1")["x"]) == spot2.x and int(EX.remains_on("f1")["y"]) == spot2.y, "遗骸：空背包的全灭不留遗骸，也不顶掉旧的")
+	print("remains: done (pickup %ss)" % ps)
+
+
+## 新规则：出发默认带量 = 往返估计 × 倍数（config.expedition_packing）；手动改过就不再自动；仓库剩余撑不了 N 秒时警告
+func test_packing_default() -> void:
+	var EX = root.get_node("Expedition")
+	var pc: Dictionary = DB.cfg("expedition_packing", {})
+	check(str(pc.get("default_carry", "")).begins_with("round_trip_x") and float(pc.get("warn_if_base_below_upkeep_seconds", 0)) > 0.0, "带量：config.expedition_packing 缺键")
+	_setup_expedition()
+	GS.resources["food"] = 500.0
+	GS.resources["water"] = 500.0
+	EX.set_plan_members(1)
+	var d: Dictionary = EX.carry_default()
+	check(int(d.get("food", 0)) > 0 and int(EX.plan()["supplies"].get("food", 0)) == mini(int(d["food"]), EX.capacity() * EX.stack_size("food")), "带量：默认食物应等于往返估计（%s vs %s）" % [str(d), str(EX.plan()["supplies"])])
+	var mult := float(str(pc["default_carry"]).substr("round_trip_x".length()))
+	var steps := int(ceil(float(d["food"]) / float(EX.move_cost_for(2).get("food", 1)) / mult - 0.01))
+	check(steps >= 1 and EX.plan()["supplies"].get("food") == EX.plan()["supplies"].get("water"), "带量：食物和净水按同一步数")
+	# 手动改了就不再自动
+	EX.set_plan_supply("food", 3)
+	EX.set_plan_members(1)
+	check(int(EX.plan()["supplies"]["food"]) == 3, "带量：手动改过后不再自动套用")
+	# 仓库太少 → 警告
+	GS.resources["food"] = 12.0
+	check(not EX.packing_warnings().is_empty() or int(GS.at_base()) - 1 <= 0, "带量：仓库剩得太少应有警告（%s）" % str(EX.packing_warnings()))
+	GS.resources["food"] = 5000.0
+	GS.resources["water"] = 5000.0
+	check(EX.packing_warnings().is_empty(), "带量：仓库充足不应警告（%s）" % str(EX.packing_warnings()))
+	print("packing default: done (default carry %s)" % str(d))
+
+
+## 最长卡关时的现场（只用于诊断，不影响判定）
+func _stall_snap() -> String:
+	var res := []
+	for k in ["scrap", "parts", "chem", "food", "water", "meds", "battery"]:
+		res.append("%s=%d" % [k, int(GS.resources.get(k, 0))])
+	return "gen=Lv%d 队伍Lv%d %s 探险中=%s" % [int(GS.generator["level"]), int(GS.expedition["team_level"]), " ".join(res), str(root.get_node("Expedition").active())] + " 默认携带=" + str(root.get_node("Expedition").carry_default()) + " 背包格=" + str(int(GS.expedition.get("backpack_slots", 0)))
