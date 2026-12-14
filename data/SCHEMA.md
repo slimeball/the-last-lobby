@@ -129,3 +129,10 @@
 - expedition_packing.warn_only_when_manual_over_reserve true：红色警告只在玩家手动改过带量（plan.auto=false）且带走后仓库剩的不够储备时出现；默认带量不会触发。
 - 岗位 effect_text 也可以是一整句字符串（如守卫：“每名守卫让基地遭袭时的物资损失减少 10%”），这时原样显示。
 - 探险中的地图按 2 倍绘制（map_view.gd 的 view_scale，代码常量，不是数据键），视口跟着队伍居中，贴边时停在地图边缘。
+
+## v0.3.1 默认带量（2026-12-14）
+- expedition_packing.default_carry "round_trip_x1.5"、default_floor "round_trip_x1.0"：倍数从字符串里读。
+- cap_default_to_stock_minus_reserve true 时，每项默认带量 = min(库存, max(往返×default_floor, min(往返×default_carry, 库存 − 储备)))；否则就是往返×default_carry。
+- default_never_exceeds_stock true：默认带量不超过库存。
+- reserve_seconds 300：储备 = 留守成员 × 每人每 tick 消耗 × reserve_seconds / tick_seconds；reserve_counts_only_staying_members true 时只算留下的成员（在基地人数 − 计划带的队员；主角不计入人口）。没人留守时储备为 0。
+- warn_when_floor_breaks_reserve true：默认带量（没手动改过）时，如果带上保底往返后仓库剩下的不够储备，仍按保底往返带，并显示红色警告；否则默认带量不警告。手动改过之后，带走后剩下的不够储备就警告（warn_only_when_manual_over_reserve）。

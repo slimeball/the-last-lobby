@@ -1464,6 +1464,11 @@ func bot_expedition(EX) -> void:
 		EX.set_plan_supply("battery", bat)
 		EX.set_plan_supply("food", each)
 		EX.set_plan_supply("water", each)
+		# 防空跑：能带的食物 / 净水不够目标楼层的往返（round_trip_x1.0）就不出发，留在基地等
+		var pc: Dictionary = EX.packing_cfg()
+		var rt: Dictionary = EX.round_trip_carry(EX._mult_of(str(pc.get("default_floor", "round_trip_x1.0")), 1.0))
+		if float(EX.plan()["supplies"].get("food", 0)) < float(rt.get("food", 0)) or float(EX.plan()["supplies"].get("water", 0)) < float(rt.get("water", 0)):
+			return
 		EX.depart("f1")
 		return
 	if EX.busy():

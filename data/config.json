@@ -157,7 +157,12 @@
   "expedition_packing": {
     "default_carry": "round_trip_x1.5",
     "cap_default_to_stock_minus_reserve": true,
+    "reserve_counts_only_staying_members": true,
+    "reserve_seconds": 300,
+    "default_floor": "round_trip_x1.0",
+    "default_never_exceeds_stock": true,
     "warn_if_base_below_upkeep_seconds": 300,
-    "warn_only_when_manual_over_reserve": true
+    "warn_only_when_manual_over_reserve": true,
+    "warn_when_floor_breaks_reserve": true
   }
 }

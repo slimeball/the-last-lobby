@@ -244,11 +244,12 @@ func packing_cfg() -> Dictionary:
 
 ## default_carry = "round_trip_x<倍数>"：往返格数 = 2 × 从出发点走到目标楼层最远房间中心的步数，按 tiles_per_supply_step 向上取整成"步"，
 ## 每步消耗 = 当前人数的 move_cost；结果 × 倍数向上取整。格式认不出来时返回 {}（不套默认）。
-func carry_default() -> Dictionary:
-	var spec := str(packing_cfg().get("default_carry", ""))
-	if not spec.begins_with("round_trip_x"):
-		return {}
-	var mult := float(spec.substr("round_trip_x".length()))
+func _mult_of(spec: String, fallback: float) -> float:
+	return float(spec.substr("round_trip_x".length())) if spec.begins_with("round_trip_x") else fallback
+
+
+## 目标楼层最远房间的往返 × mult，按当前队伍人数的每步消耗算，向上取整。
+func round_trip_carry(mult: float) -> Dictionary:
 	var f := plan_floor()
 	var start := plan_start()
 	var dist := tile_distances(DataDB.room_floor(start), room_center(start))
@@ -260,25 +261,61 @@ func carry_default() -> Dictionary:
 	var out := {}
 	for k in mc:
 		out[k] = int(ceil(float(mc[k]) * float(steps) * mult - 0.0001))
-	if bool(packing_cfg().get("cap_default_to_stock_minus_reserve", false)):
-		var res := base_reserve()
-		for k in out:
-			var cap := int(floor(GameState.res(str(k)))) - int(ceil(float(res.get(k, 0.0)) - 0.0001))
-			out[k] = maxi(0, mini(int(out[k]), cap))
 	return out
 
 
-## 留守的人撑 warn_if_base_below_upkeep_seconds 秒所需的食物 / 净水（基地储备）
+## design v0.3.1：默认带量 = min(库存, max(往返×floor, min(往返×default, 库存 − 储备)))。
+## 倍数来自 default_floor / default_carry（"round_trip_x<倍数>"）；没开 cap_default_to_stock_minus_reserve 时就是往返×default。
+func carry_default() -> Dictionary:
+	var cfg := packing_cfg()
+	var spec := str(cfg.get("default_carry", ""))
+	if not spec.begins_with("round_trip_x"):
+		return {}
+	var want := round_trip_carry(_mult_of(spec, 1.0))
+	if not bool(cfg.get("cap_default_to_stock_minus_reserve", false)):
+		return want
+	var fl := round_trip_carry(_mult_of(str(cfg.get("default_floor", spec)), 1.0))
+	var res := base_reserve()
+	var out := {}
+	for k in want:
+		var stock := int(floor(GameState.res(str(k))))
+		var spare := stock - int(ceil(float(res.get(k, 0.0)) - 0.0001))
+		var v := maxi(int(fl.get(k, 0)), mini(int(want[k]), spare))
+		if bool(cfg.get("default_never_exceeds_stock", true)):
+			v = mini(v, stock)
+		out[k] = maxi(0, v)
+	return out
+
+
+## 留守成员撑 reserve_seconds 秒所需的食物 / 净水（基地储备）；没写 reserve_seconds 时用 warn_if_base_below_upkeep_seconds。
 func base_reserve() -> Dictionary:
 	var out := {}
-	var secs := float(packing_cfg().get("warn_if_base_below_upkeep_seconds", 0))
+	var cfg := packing_cfg()
+	var secs := float(cfg.get("reserve_seconds", cfg.get("warn_if_base_below_upkeep_seconds", 0)))
 	var upkeep = DataDB.cfg("base_upkeep_per_survivor_per_tick", {})
 	if secs <= 0.0 or not (upkeep is Dictionary):
 		return out
-	var eaters := maxi(0, GameState.at_base() - int(plan()["members"]))
+	var eaters := GameState.at_base()
+	if bool(cfg.get("reserve_counts_only_staying_members", true)):
+		eaters -= int(plan()["members"])   # 队员随队出发；主角不计入 population
+	eaters = maxi(0, eaters)
 	for id in upkeep:
 		out[str(id)] = float(upkeep[id]) * float(eaters) * secs / TickClock.tick_seconds
 	return out
+
+
+## 保底往返（default_floor）带走后，仓库剩下的不够储备：这时默认带量仍带保底往返，但要警告。
+func floor_breaks_reserve() -> bool:
+	var cfg := packing_cfg()
+	if not bool(cfg.get("warn_when_floor_breaks_reserve", false)):
+		return false
+	var fl := round_trip_carry(_mult_of(str(cfg.get("default_floor", cfg.get("default_carry", ""))), 1.0))
+	var res := base_reserve()
+	for k in fl:
+		var carried := mini(int(fl[k]), int(floor(GameState.res(str(k)))))
+		if floorf(GameState.res(str(k))) - float(carried) + 0.0001 < float(res.get(k, 0.0)):
+			return true
+	return false
 
 
 ## 没手动改过时，把食物 / 净水设成默认带量（受仓库存量和背包格数限制）。
@@ -293,9 +330,13 @@ func plan_apply_default() -> void:
 ## 出发后留在基地的人，仓库里剩的食物 / 净水撑不到 expedition_packing.warn_if_base_below_upkeep_seconds 时给出警告文字。
 func packing_warnings() -> Array:
 	var out := []
-	# 只在玩家手动加到动用储备时警告：默认带量（auto）已经按储备封顶，不会触发
-	if bool(packing_cfg().get("warn_only_when_manual_over_reserve", false)) and bool(plan().get("auto", true)):
-		return out
+	# 默认带量：只有保底往返压过储备时才警告；手动改过：带走后动用储备就警告
+	if bool(plan().get("auto", true)):
+		if bool(packing_cfg().get("warn_when_floor_breaks_reserve", false)):
+			if not floor_breaks_reserve():
+				return out
+		elif bool(packing_cfg().get("warn_only_when_manual_over_reserve", false)):
+			return out
 	var secs := float(packing_cfg().get("warn_if_base_below_upkeep_seconds", 0))
 	var upkeep = DataDB.cfg("base_upkeep_per_survivor_per_tick", {})
 	if secs <= 0.0 or not (upkeep is Dictionary):
