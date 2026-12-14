@@ -47,10 +47,10 @@
     "base_event_combat": "hero_only"
   },
   "pacing": {
-    "f1_min_minutes": 8,
+    "f1_min_minutes": 3.5,
     "max_stall_seconds": 300,
-    "f2_min_minutes": 11,
-    "b1_min_minutes": 9
+    "f2_min_minutes": 2.0,
+    "b1_min_minutes": 12
   },
   "ending": {
     "requires": [

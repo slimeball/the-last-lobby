@@ -158,7 +158,6 @@ func bot_step() -> void:
 		GS.craft("crowbar")
 	# 分工：每步重新分配。食物/水低于上限的 60% 才派人生产，满了或够用就回去拾荒；
 	# 技工消耗废料换零件：只有零件不够（发电机 Lv2 需要）或废料宽裕时才上岗。
-	var pop: int = GS.population
 	for j in GS.jobs.keys():
 		GS.jobs[j] = 0
 	var want := {"cook": 0, "purifier": 0, "mechanic": 0}
@@ -170,7 +169,13 @@ func bot_step() -> void:
 	if GS.res("parts") < gen2_parts or (not save_for_gen and GS.res("scrap") > 40.0):
 		want["mechanic"] = 1
 	var order := ["cook", "purifier"] if GS.res("food") <= GS.res("water") else ["purifier", "cook"]
-	order.append("mechanic")
+	# g-1 批准：零件不够下一级发电机的花费时，先保证 1 名技工，再派厨师 / 净水员
+	var lv := int(GS.generator["level"])
+	var next_parts := float(GS.generator_level_row(lv + 1).get("cost", {}).get("parts", 0)) if lv < 3 else 0.0
+	if lv < 3 and next_parts > 0.0 and GS.res("parts") < next_parts and int(want["mechanic"]) > 0:
+		order.push_front("mechanic")
+	else:
+		order.append("mechanic")
 	for j in order:
 		if GS.job_available(j):
 			while GS.workers(j) < int(want[j]) and GS.scavengers() > 0:
@@ -2498,4 +2503,4 @@ func bot_break_even_workers(job: String, res_id: String) -> int:
 	var out_: float = float(DB.row("jobs", job).get("produce", {}).get(res_id, 0.0)) * GS.job_multiplier(job)
 	if out_ <= 0.0:
 		return 0
-	return ceili(consume / out_ - 0.0001) + 1
+	return ceili(consume / out_ - 0.0001) + maxi(1, ceili(float(GS.population) * 0.15 - 0.0001))   # 余量 = max(1, ceil(人口 × 0.15))，g-1 批准

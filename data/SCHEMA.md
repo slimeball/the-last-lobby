@@ -136,3 +136,7 @@
 - default_never_exceeds_stock true：默认带量不超过库存。
 - reserve_seconds 300：储备 = 留守成员 × 每人每 tick 消耗 × reserve_seconds / tick_seconds；reserve_counts_only_staying_members true 时只算留下的成员（在基地人数 − 计划带的队员；主角不计入人口）。没人留守时储备为 0。
 - warn_when_floor_breaks_reserve true：默认带量（没手动改过）时，如果带上保底往返后仓库剩下的不够储备，仍按保底往返带，并显示红色警告；否则默认带量不警告。手动改过之后，带走后剩下的不够储备就警告（warn_only_when_manual_over_reserve）。
+
+## v0.3.2（2026-12-14）
+- jobs.json 技工 parts 模式：2 废料 → 1 零件（原 0.5）。
+- config.pacing 楼层下限：f1_min_minutes 3.5、f2_min_minutes 2.0、b1_min_minutes 12；max_stall_seconds 仍为 300。

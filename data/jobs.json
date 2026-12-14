@@ -34,7 +34,7 @@
       {
         "id": "parts",
         "produce": {
-          "parts": 0.5
+          "parts": 1
         },
         "consume": {
           "scrap": 2
