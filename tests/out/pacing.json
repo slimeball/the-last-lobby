@@ -1,14 +1,25 @@
 {
   "data": "official",
   "f2_lobby_round_trip_before_elevator": {
+    "avg_minutes": 0.59,
+    "max_minutes": 0.73,
+    "min_minutes": 0.48,
     "over_5_min": 0,
-    "theory_minutes": 0,
-    "theory_tiles": 0,
-    "trips": 0
+    "seconds": [
+      44,
+      41,
+      39,
+      29,
+      30,
+      29
+    ],
+    "theory_minutes": 0.28,
+    "theory_tiles": 33,
+    "trips": 6
   },
-  "final_population": 0,
-  "lore": 0,
-  "max_stall_seconds": 0,
+  "final_population": 8,
+  "lore": 8,
+  "max_stall_seconds": 5665,
   "member_deaths": 0,
   "min_minutes": {
     "B1": 9,
@@ -17,43 +28,90 @@
   },
   "own_minutes": {
     "B1": null,
-    "F1": null,
+    "F1": 2.3,
     "F2": null
   },
-  "peak_population": 0,
+  "peak_population": 8,
   "seed": 12345,
-  "sim_seconds": 30,
+  "sim_seconds": 7200,
   "stages": {
     "B1_boss": null,
     "B1_clear": null,
-    "F1_boss": null,
-    "F1_clear": null,
+    "F1_boss": {
+      "minutes": 16.77,
+      "population": 6,
+      "seconds": 1006.5
+    },
+    "F1_clear": {
+      "minutes": 16.83,
+      "population": 6,
+      "seconds": 1010
+    },
     "F2_boss": null,
     "F2_clear": null,
-    "P1": null,
-    "P2": null,
-    "P3": null,
-    "P4": null,
+    "P1": {
+      "minutes": 1.51,
+      "population": 0,
+      "seconds": 90.5
+    },
+    "P2": {
+      "minutes": 8.2,
+      "population": 3,
+      "seconds": 492
+    },
+    "P3": {
+      "minutes": 14.53,
+      "population": 5,
+      "seconds": 872
+    },
+    "P4": {
+      "minutes": 16.83,
+      "population": 6,
+      "seconds": 1010
+    },
     "P5": null,
     "P6": null,
     "RADIO": null
   },
-  "stall_started_at": 0,
-  "stall_state": "",
+  "stall_started_at": 1535,
+  "stall_state": "开始时 gen=Lv2 队伍Lv2 scrap=17 parts=7 chem=15 food=59 water=5 meds=3 battery=7 探险中=true 默认携带={ \"food\": 22, \"water\": 5 } 背包格=16；现在 gen=Lv2 队伍Lv2 scrap=348 parts=244 chem=5 food=64 water=18 meds=4 battery=10 探险中=false 默认携带={ \"food\": 22, \"water\": 18 } 背包格=26",
   "starve_wipes_on_way_home": 0,
-  "trips": 0,
+  "trips": 9,
   "trips_home_per_floor": {
     "b1": {
       "seconds": [],
       "trips_home": 0
     },
     "f1": {
-      "seconds": [],
-      "trips_home": 0
+      "avg_minutes": 0.57,
+      "max_minutes": 0.73,
+      "min_minutes": 0.48,
+      "seconds": [
+        38,
+        28.5,
+        29.5,
+        44,
+        41,
+        39,
+        29,
+        30,
+        29
+      ],
+      "trips_home": 9
     },
     "f2": {
-      "seconds": [],
-      "trips_home": 0
+      "avg_minutes": 0.59,
+      "max_minutes": 0.73,
+      "min_minutes": 0.48,
+      "seconds": [
+        44,
+        41,
+        39,
+        29,
+        30,
+        29
+      ],
+      "trips_home": 6
     }
   },
   "trips_out_of_supply": 0,

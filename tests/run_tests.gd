@@ -1447,23 +1447,17 @@ func bot_expedition(EX) -> void:
 		# 带 1 名队员：队伍 2 人走一步只耗 small；只有剩下首领要打时才带满（large 消耗）
 		EX.set_plan_members(EX.plan_max_members() if bot_only_bosses_left(EX) else 1)
 		EX.plan()["supplies"] = {}
+		# 和玩家一样：带游戏的默认带量（出发准备页用的同一个函数），不再自己算 each / 固定储备
+		EX.plan()["auto"] = true
+		EX.plan_apply_default()
 		var meds := mini(2, int(GS.res("meds")))   # 药品 1 个占 1 格
 		var ammo := 0
 		if bot_uses_ammo():
 			ammo = mini(30, int(GS.res("ammo")))
-		var ammo_slots := ceili(float(ammo) / float(EX.stack_size("ammo"))) if ammo > 0 else 0
-		var reserve := 0.0 if not GS.flags.has("boss_bloater_dead") else 10.0
-		var loot_slots := 4 if deep == "f1" else 2   # 留给战利品的格子
 		var bat := mini(4, int(GS.res("battery"))) if bot_mode == "baton" else 0   # 电击棍从背包里扣电池
-		var supply_slots := maxi(2, EX.capacity() - meds - ammo_slots - loot_slots - bat)
-		var per: int = EX.stack_size("food")
-		var each := mini(int(supply_slots * per / 2), int(minf(GS.res("food"), GS.res("water")) - reserve))
-		each = mini(each, 30 if deep == "f1" else 50)
 		EX.set_plan_supply("meds", meds)
 		EX.set_plan_supply("ammo", ammo)
 		EX.set_plan_supply("battery", bat)
-		EX.set_plan_supply("food", each)
-		EX.set_plan_supply("water", each)
 		# 防空跑：能带的食物 / 净水不够目标楼层的往返（round_trip_x1.0）就不出发，留在基地等
 		var pc: Dictionary = EX.packing_cfg()
 		var rt: Dictionary = EX.round_trip_carry(EX._mult_of(str(pc.get("default_floor", "round_trip_x1.0")), 1.0))
