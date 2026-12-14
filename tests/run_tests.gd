@@ -162,11 +162,10 @@ func bot_step() -> void:
 	for j in GS.jobs.keys():
 		GS.jobs[j] = 0
 	var want := {"cook": 0, "purifier": 0, "mechanic": 0}
-	var each := ceili(pop * 0.5 / 2.0)
 	if GS.res("food") < GS.cap_of("food") * 0.6:
-		want["cook"] = each
+		want["cook"] = bot_break_even_workers("cook", "food")
 	if GS.res("water") < GS.cap_of("water") * 0.6:
-		want["purifier"] = each
+		want["purifier"] = bot_break_even_workers("purifier", "water")
 	var gen2_parts := bot_next_gen_parts()
 	if GS.res("parts") < gen2_parts or (not save_for_gen and GS.res("scrap") > 40.0):
 		want["mechanic"] = 1
@@ -2489,3 +2488,14 @@ func _stall_snap() -> String:
 	for k in ["scrap", "parts", "chem", "food", "water", "meds", "battery"]:
 		res.append("%s=%d" % [k, int(GS.resources.get(k, 0))])
 	return "gen=Lv%d 队伍Lv%d %s 探险中=%s" % [int(GS.generator["level"]), int(GS.expedition["team_level"]), " ".join(res), str(root.get_node("Expedition").active())] + " 默认携带=" + str(root.get_node("Expedition").carry_default()) + " 背包格=" + str(int(GS.expedition.get("backpack_slots", 0)))
+
+
+## 厨师 / 净水员人数 = ceil(当前每 tick 消耗 / 每人每 tick 产出) + 1（g-1 批准）。
+## 消耗 = 每人每 tick 消耗 × 在基地人数；产出 = 岗位产出 × 设防加成。全部从数据读。分配时受可用人数限制。
+func bot_break_even_workers(job: String, res_id: String) -> int:
+	var upkeep = DB.cfg("base_upkeep_per_survivor_per_tick", {})
+	var consume: float = float(upkeep.get(res_id, 0.0)) * float(GS.at_base())
+	var out_: float = float(DB.row("jobs", job).get("produce", {}).get(res_id, 0.0)) * GS.job_multiplier(job)
+	if out_ <= 0.0:
+		return 0
+	return ceili(consume / out_ - 0.0001) + 1

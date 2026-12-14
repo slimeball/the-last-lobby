@@ -1,54 +1,69 @@
 {
   "data": "official",
   "f2_lobby_round_trip_before_elevator": {
-    "avg_minutes": 0.59,
-    "max_minutes": 0.73,
+    "avg_minutes": 0.88,
+    "max_minutes": 1.59,
     "min_minutes": 0.48,
     "over_5_min": 0,
     "seconds": [
-      44,
-      41,
-      39,
+      45.5,
+      95.5,
+      55.5,
       29,
-      30,
-      29
+      37
     ],
     "theory_minutes": 0.28,
     "theory_tiles": 33,
-    "trips": 6
+    "trips": 5
   },
   "final_population": 8,
-  "lore": 8,
-  "max_stall_seconds": 5665,
-  "member_deaths": 0,
+  "lore": 15,
+  "max_stall_seconds": 406.5,
+  "member_deaths": 2,
   "min_minutes": {
     "B1": 9,
     "F1": 8,
     "F2": 11
   },
   "own_minutes": {
-    "B1": null,
-    "F1": 2.3,
-    "F2": null
+    "B1": 13.73,
+    "F1": 3.99,
+    "F2": 2.36
   },
   "peak_population": 8,
   "seed": 12345,
   "sim_seconds": 7200,
   "stages": {
-    "B1_boss": null,
-    "B1_clear": null,
+    "B1_boss": {
+      "minutes": 39.73,
+      "population": 8,
+      "seconds": 2383.5
+    },
+    "B1_clear": {
+      "minutes": 39.75,
+      "population": 8,
+      "seconds": 2385
+    },
     "F1_boss": {
-      "minutes": 16.77,
-      "population": 6,
-      "seconds": 1006.5
+      "minutes": 23.61,
+      "population": 7,
+      "seconds": 1416.5
     },
     "F1_clear": {
-      "minutes": 16.83,
-      "population": 6,
-      "seconds": 1010
+      "minutes": 23.67,
+      "population": 7,
+      "seconds": 1420
     },
-    "F2_boss": null,
-    "F2_clear": null,
+    "F2_boss": {
+      "minutes": 25.14,
+      "population": 6,
+      "seconds": 1508.5
+    },
+    "F2_clear": {
+      "minutes": 26.03,
+      "population": 7,
+      "seconds": 1561.5
+    },
     "P1": {
       "minutes": 1.51,
       "population": 0,
@@ -60,58 +75,76 @@
       "seconds": 492
     },
     "P3": {
-      "minutes": 14.53,
-      "population": 5,
-      "seconds": 872
+      "minutes": 19.68,
+      "population": 7,
+      "seconds": 1180.5
     },
     "P4": {
-      "minutes": 16.83,
-      "population": 6,
-      "seconds": 1010
+      "minutes": 23.67,
+      "population": 7,
+      "seconds": 1420
     },
-    "P5": null,
-    "P6": null,
-    "RADIO": null
+    "P5": {
+      "minutes": 30.51,
+      "population": 7,
+      "seconds": 1830.5
+    },
+    "P6": {
+      "minutes": 43.18,
+      "population": 8,
+      "seconds": 2590.5
+    },
+    "RADIO": {
+      "minutes": 43.18,
+      "population": 8,
+      "seconds": 2590.5
+    }
   },
-  "stall_started_at": 1535,
-  "stall_state": "开始时 gen=Lv2 队伍Lv2 scrap=17 parts=7 chem=15 food=59 water=5 meds=3 battery=7 探险中=true 默认携带={ \"food\": 22, \"water\": 5 } 背包格=16；现在 gen=Lv2 队伍Lv2 scrap=348 parts=244 chem=5 food=64 water=18 meds=4 battery=10 探险中=false 默认携带={ \"food\": 22, \"water\": 18 } 背包格=26",
+  "stall_started_at": 1953.5,
+  "stall_state": "开始时 gen=Lv2 队伍Lv2 scrap=20 parts=3 chem=30 food=155 water=162 meds=7 battery=10 探险中=true 默认携带={ \"food\": 17, \"water\": 17 } 背包格=16；现在 gen=Lv2 队伍Lv2 scrap=25 parts=20 chem=30 food=179 water=180 meds=9 battery=12 探险中=false 默认携带={ \"food\": 17, \"water\": 17 } 背包格=16",
   "starve_wipes_on_way_home": 0,
-  "trips": 9,
+  "trips": 11,
   "trips_home_per_floor": {
     "b1": {
-      "seconds": [],
-      "trips_home": 0
+      "avg_minutes": 0.57,
+      "max_minutes": 0.84,
+      "min_minutes": 0.08,
+      "seconds": [
+        37,
+        44.5,
+        50.5,
+        5,
+        35.5
+      ],
+      "trips_home": 5
     },
     "f1": {
-      "avg_minutes": 0.57,
-      "max_minutes": 0.73,
-      "min_minutes": 0.48,
+      "avg_minutes": 0.89,
+      "max_minutes": 1.59,
+      "min_minutes": 0.26,
       "seconds": [
-        38,
-        28.5,
-        29.5,
-        44,
-        41,
-        39,
+        95,
+        15.5,
+        45.5,
+        95.5,
+        55.5,
         29,
-        30,
-        29
+        37
       ],
-      "trips_home": 9
+      "trips_home": 7
     },
     "f2": {
-      "avg_minutes": 0.59,
-      "max_minutes": 0.73,
+      "avg_minutes": 0.88,
+      "max_minutes": 1.59,
       "min_minutes": 0.48,
       "seconds": [
-        44,
-        41,
-        39,
+        45.5,
+        95.5,
+        55.5,
         29,
-        30,
-        29
+        37
       ],
-      "trips_home": 6
+      "trips_home": 5
     }
   },
   "trips_out_of_supply": 0,
