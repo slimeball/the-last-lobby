@@ -11,13 +11,54 @@ var _tex := {}
 
 
 var scale_n := 1
+## 探险中：地图按 view_scale 放大，视口跟着队伍走（队伍居中，贴边时停在地图边缘）
+var view_scale := 2
+var cam := Vector2.ZERO   # 视口左上角对应的地图像素
+
+
+func tile_px() -> int:
+	return T * scale_n
+
+
+func map_px() -> Vector2:
+	var s: Vector2i = Expedition.map_size()
+	return Vector2(s.x * tile_px(), s.y * tile_px())
+
+
+## 视口左上角在地图上的位置：让队伍居中，再夹在地图边缘内；地图比视口小时居中显示
+func _update_cam() -> void:
+	var m := map_px()
+	var c := Vector2.ZERO
+	if Expedition.active() and str(GameState.expedition.get("floor", "")) == floor_id:
+		var p: Vector2i = Expedition.pos()
+		c = Vector2(p.x + 0.5, p.y + 0.5) * float(tile_px())
+	else:
+		c = m * 0.5
+	var want := c - size * 0.5
+	for i in 2:
+		if m[i] <= size[i]:
+			want[i] = (m[i] - size[i]) * 0.5
+		else:
+			want[i] = clampf(want[i], 0.0, m[i] - size[i])
+	cam = want.round()
+
+
+func _tile_at(pos: Vector2) -> Vector2i:
+	var q := pos + cam
+	return Vector2i(int(floor(q.x / float(tile_px()))), int(floor(q.y / float(tile_px()))))
 
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	var s: Vector2i = Expedition.map_size()
-	custom_minimum_size = Vector2(s.x * T * scale_n, s.y * T * scale_n)
+	if Expedition.active():
+		scale_n = view_scale
+		clip_contents = true
+		# 视口大小 = 原来 1 倍地图的大小（左边栏放得下）
+		custom_minimum_size = Vector2(s.x * T, s.y * T)
+	else:
+		custom_minimum_size = Vector2(s.x * T * scale_n, s.y * T * scale_n)
 	size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 
@@ -36,13 +77,18 @@ func tex(id: String) -> Texture2D:
 
 func _process(dt: float) -> void:
 	_blink += dt
+	_update_cam()
 	queue_redraw()
 
 
 func _put(v: Vector2i, id: String) -> void:
 	var t := tex(id)
 	if t != null:
-		draw_texture_rect(t, Rect2(v.x * T * scale_n, v.y * T * scale_n, T * scale_n, T * scale_n), false)
+		var px := tile_px()
+		var at := Vector2(v.x * px, v.y * px) - cam
+		if at.x + px <= 0 or at.y + px <= 0 or at.x >= size.x or at.y >= size.y:
+			return
+		draw_texture_rect(t, Rect2(at.x, at.y, px, px), false)
 
 
 func _room_tile(f: String, rid: String, v: Vector2i) -> String:
@@ -110,17 +156,18 @@ func _draw() -> void:
 				_put(Vector2i(int(p[1]), int(p[2])), "path_dot")
 		_put(Expedition.pos(), "team_marker" if fmod(_blink, 1.0) < 0.5 else "team_marker_blink")
 	if hover.x >= 0:
-		draw_rect(Rect2(hover.x * T * scale_n, hover.y * T * scale_n, T * scale_n, T * scale_n), Color(1, 1, 1, 0.5), false, float(scale_n))
+		var px := tile_px()
+		draw_rect(Rect2(Vector2(hover.x * px, hover.y * px) - cam, Vector2(px, px)), Color(1, 1, 1, 0.5), false, float(scale_n))
 
 
 func _gui_input(e: InputEvent) -> void:
 	if e is InputEventMouseMotion:
-		var v := Vector2i(int(e.position.x) / (T * scale_n), int(e.position.y) / (T * scale_n))
+		var v := _tile_at(e.position)
 		if v != hover:
 			hover = v
 			hover_changed.emit(describe(v))
 	elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
-		var v := Vector2i(int(e.position.x) / (T * scale_n), int(e.position.y) / (T * scale_n))
+		var v := _tile_at(e.position)
 		Expedition.walk_to(floor_id, v)
 		accept_event()
 

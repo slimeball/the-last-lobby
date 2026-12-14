@@ -1459,14 +1459,6 @@ func bot_expedition(EX) -> void:
 		var per: int = EX.stack_size("food")
 		var each := mini(int(supply_slots * per / 2), int(minf(GS.res("food"), GS.res("water")) - reserve))
 		each = mini(each, 30 if deep == "f1" else 50)
-		# 新规则（config.expedition_packing.default_carry）：至少带默认往返量；带不够就先留在基地（以前会 1 秒一趟地空跑，把水耗光）
-		var pack_default: Dictionary = EX.carry_default()
-		var want := maxi(int(pack_default.get("food", 0)), int(pack_default.get("water", 0)))
-		var stock := int(minf(GS.res("food"), GS.res("water")) - reserve)
-		var slot_cap := int(supply_slots * per / 2)
-		if want > mini(stock, slot_cap):
-			return
-		each = maxi(each, want)
 		EX.set_plan_supply("meds", meds)
 		EX.set_plan_supply("ammo", ammo)
 		EX.set_plan_supply("battery", bat)

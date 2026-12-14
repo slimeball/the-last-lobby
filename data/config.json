@@ -156,6 +156,8 @@
   },
   "expedition_packing": {
     "default_carry": "round_trip_x1.5",
-    "warn_if_base_below_upkeep_seconds": 300
+    "cap_default_to_stock_minus_reserve": true,
+    "warn_if_base_below_upkeep_seconds": 300,
+    "warn_only_when_manual_over_reserve": true
   }
 }

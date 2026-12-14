@@ -123,3 +123,9 @@
 - `expedition_packing.warn_if_base_below_upkeep_seconds` 300：带走后仓库剩的食物 / 净水，不够留守的人撑这么多秒时在出发按钮上方警告。
 - 存档新增：`expedition.remains` {楼层: {x, y, pile, opened}}、`expedition.plan.auto`（bool）。旧存档缺键时自动补。
 - 岗位 tooltip：数据里没有的信息一律从 jobs.json 现算（每人每 `tick_seconds` 秒的产出 / 消耗、multiplier_from、解锁条件）。可选键 `effect_text` {效果键: 文字}：给非产出类效果（如守卫的 raid_loss_reduction）写一句人话；缺了就不显示那一行。**目前 guard 缺 effect_text**。
+
+## g-4 复查后的修订（2026-12-14）
+- expedition_packing.cap_default_to_stock_minus_reserve true：默认带量 = min(往返 ×1.5, 仓库存量 − 基地储备)，不低于 0。基地储备 = 每名留守者每 tick 消耗 × 留守人数 × warn_if_base_below_upkeep_seconds / tick_seconds。
+- expedition_packing.warn_only_when_manual_over_reserve true：红色警告只在玩家手动改过带量（plan.auto=false）且带走后仓库剩的不够储备时出现；默认带量不会触发。
+- 岗位 effect_text 也可以是一整句字符串（如守卫：“每名守卫让基地遭袭时的物资损失减少 10%”），这时原样显示。
+- 探险中的地图按 2 倍绘制（map_view.gd 的 view_scale，代码常量，不是数据键），视口跟着队伍居中，贴边时停在地图边缘。

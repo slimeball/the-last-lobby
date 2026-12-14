@@ -260,6 +260,24 @@ func carry_default() -> Dictionary:
 	var out := {}
 	for k in mc:
 		out[k] = int(ceil(float(mc[k]) * float(steps) * mult - 0.0001))
+	if bool(packing_cfg().get("cap_default_to_stock_minus_reserve", false)):
+		var res := base_reserve()
+		for k in out:
+			var cap := int(floor(GameState.res(str(k)))) - int(ceil(float(res.get(k, 0.0)) - 0.0001))
+			out[k] = maxi(0, mini(int(out[k]), cap))
+	return out
+
+
+## 留守的人撑 warn_if_base_below_upkeep_seconds 秒所需的食物 / 净水（基地储备）
+func base_reserve() -> Dictionary:
+	var out := {}
+	var secs := float(packing_cfg().get("warn_if_base_below_upkeep_seconds", 0))
+	var upkeep = DataDB.cfg("base_upkeep_per_survivor_per_tick", {})
+	if secs <= 0.0 or not (upkeep is Dictionary):
+		return out
+	var eaters := maxi(0, GameState.at_base() - int(plan()["members"]))
+	for id in upkeep:
+		out[str(id)] = float(upkeep[id]) * float(eaters) * secs / TickClock.tick_seconds
 	return out
 
 
@@ -275,6 +293,9 @@ func plan_apply_default() -> void:
 ## 出发后留在基地的人，仓库里剩的食物 / 净水撑不到 expedition_packing.warn_if_base_below_upkeep_seconds 时给出警告文字。
 func packing_warnings() -> Array:
 	var out := []
+	# 只在玩家手动加到动用储备时警告：默认带量（auto）已经按储备封顶，不会触发
+	if bool(packing_cfg().get("warn_only_when_manual_over_reserve", false)) and bool(plan().get("auto", true)):
+		return out
 	var secs := float(packing_cfg().get("warn_if_base_below_upkeep_seconds", 0))
 	var upkeep = DataDB.cfg("base_upkeep_per_survivor_per_tick", {})
 	if secs <= 0.0 or not (upkeep is Dictionary):

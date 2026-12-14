@@ -76,7 +76,8 @@
     },
     "effect": {
       "raid_loss_reduction": 0.1
-    }
+    },
+    "effect_text": "每名守卫让基地遭袭时的物资损失减少 10%"
   },
   {
     "id": "gardener",

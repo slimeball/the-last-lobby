@@ -2,9 +2,9 @@
 
 种子 12345，生成：tests/run_tests.gd test_baton_always
 
-- 发电机最终等级：3（Lv3 时间：32.3 分钟）
-- 是否到达结局：是
-- 结束时基地电池 5，背包电池 0
-- 做过的配方：["axe", "backpack", "baton", "crowbar", "pipe", "team_lv2"]
+- 发电机最终等级：2（Lv3 时间：— 分钟）
+- 是否到达结局：否
+- 结束时基地电池 0，背包电池 0
+- 做过的配方：["axe", "crowbar", "pipe", "team_lv2", "backpack"]
 - weapons.json 里电击棍每击耗电池：0
-- 结论：Lv3 仍然能造
+- 结论：**Lv3 造不出来**：电池被电击棍耗光（数据没定义电池用完怎么办，也没有补电池的办法）

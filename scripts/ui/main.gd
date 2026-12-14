@@ -478,7 +478,7 @@ func _job_tip(id: String) -> String:
 		lines.append("设防 %s 后产出 ×%s%s" % [DataDB.display_name(str(rid)), GameState._fmt(float(mf[rid])), "（已生效）" if GameState.is_fortified(str(rid)) else ""])
 	var eff: Dictionary = j.get("effect", {})
 	for k in eff:
-		lines.append("额外效果：%s" % _effect_text(j, str(k), float(eff[k])))
+		lines.append(("" if j.get("effect_text") is String else "额外效果：") + _effect_text(j, str(k), float(eff[k])))
 	var need := []
 	if j.has("requires"):
 		need.append("建造 %s" % DataDB.display_name(str(j["requires"])))
@@ -499,7 +499,10 @@ func _flow_text(produce: Dictionary, consume: Dictionary) -> String:
 
 ## jobs.json 的 effect 里每个键的显示名：优先用该岗位的 effect_text[键]；没有时按键名显示（并在报告里提醒策划补文字）。
 func _effect_text(j: Dictionary, key: String, v: float) -> String:
-	var names: Dictionary = j.get("effect_text", {})
+	var et = j.get("effect_text", {})
+	if et is String:
+		return str(et)   # 策划给的一整句（已含数值）
+	var names: Dictionary = et if et is Dictionary else {}
 	var label := str(names.get(key, key))
 	return "%s %s" % [label, "%s%%" % GameState._fmt(v * 100.0) if absf(v) < 1.0 else GameState._fmt(v)]
 
@@ -724,7 +727,13 @@ func _selector(p: VBoxContainer, title: String, opts: Array, current: Callable, 
 	for o in opts:
 		var id: String = str(o[0])
 		var b := _small_btn(str(o[1]), func(): pick.call(id))
-		_upd(b, func(x): x.disabled = str(current.call()) == id)
+		# 选中的项用高亮（按下样式 + 强调色文字），不禁用、不灰掉
+		b.toggle_mode = true
+		b.add_theme_stylebox_override("pressed", _skin("button_hover", _box(Color(0.17, 0.26, 0.2), C_ACCENT)))
+		b.add_theme_stylebox_override("hover_pressed", _skin("button_hover", _box(Color(0.2, 0.3, 0.23), C_ACCENT)))
+		b.add_theme_color_override("font_pressed_color", C_ACCENT)
+		b.add_theme_color_override("font_hover_pressed_color", C_ACCENT)
+		_upd(b, func(x): x.set_pressed_no_signal(str(current.call()) == id))
 		row.add_child(b)
 
 
